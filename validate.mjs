@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const AUTH = ['none', 'login.flisk.si', 'fleet-key', 'host-key'];
+export const AUTH = ['none', 'login.flisk.si', 'fleet-key', 'host-key', 'github-oauth', 'google-api-key'];
 export const ACCESS = ['read', 'write', 'spend'];
 
 export function problems(file, m) {

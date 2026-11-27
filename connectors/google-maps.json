@@ -1,0 +1,9 @@
+{
+  "service": "google-maps",
+  "origin": "https://places.googleapis.com",
+  "auth": "google-api-key",
+  "capabilities": [
+    { "id": "places_search", "title": "Search places", "does": "Finds places from a text query. Google may bill the API key's owner.", "access": "spend", "http": "POST /v1/places:searchText", "input": { "textQuery": "what to look for", "fieldMask": "X-Goog-FieldMask header: fields to return" } },
+    { "id": "place_get", "title": "Read a place", "does": "Reads details of one place. Google may bill the API key's owner.", "access": "spend", "http": "GET /v1/places/{id}", "input": { "id": "place id", "fieldMask": "X-Goog-FieldMask header: fields to return" } }
+  ]
+}

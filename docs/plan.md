@@ -12,7 +12,8 @@
 - [x] host file
 - [ ] chat reads connector files from one source
 - [ ] founder runs approved tasks on fleet
-- [ ] GitHub, then Google Maps (decide who pays for the key)
+- [x] GitHub and Google Maps description files
+- [ ] Connect GitHub accounts; then Google Maps (decide who pays for the key)
 - [ ] ads, once it has code
 
 ## Open questions

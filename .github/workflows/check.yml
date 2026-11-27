@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -16,3 +19,4 @@ jobs:
           node-version: 22
       - run: node validate.mjs
       - run: node --test validate.test.mjs
+      - run: node check-chat-copy.mjs

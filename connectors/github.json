@@ -1,0 +1,11 @@
+{
+  "service": "github",
+  "origin": "https://api.github.com",
+  "auth": "github-oauth",
+  "capabilities": [
+    { "id": "repos_list", "title": "List repositories", "does": "Lists repositories the signed-in user can reach.", "access": "read", "http": "GET /user/repos", "input": {} },
+    { "id": "file_read", "title": "Read a file", "does": "Reads a file or folder from a repository.", "access": "read", "http": "GET /repos/{owner}/{repo}/contents/{path}", "input": { "owner": "account", "repo": "repository", "path": "file path" } },
+    { "id": "file_write", "title": "Write a file", "does": "Creates or updates a file in a repository, as a commit.", "access": "write", "http": "PUT /repos/{owner}/{repo}/contents/{path}", "input": { "owner": "account", "repo": "repository", "path": "file path", "message": "commit message", "content": "base64 content", "sha": "required when updating" } },
+    { "id": "issue_create", "title": "Open an issue", "does": "Creates an issue in a repository.", "access": "write", "http": "POST /repos/{owner}/{repo}/issues", "input": { "owner": "account", "repo": "repository", "title": "issue title", "body": "optional text" } }
+  ]
+}
