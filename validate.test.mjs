@@ -16,7 +16,7 @@ test('linear-oauth is a known auth', () => assert.deepEqual(problems('x.json', {
 const gql = (change) => withAction({ http: 'POST /g', graphql: true, input: { operation: 'ProductGrid' }, ...change });
 test('a write may POST with graphql: true', () => assert.deepEqual(problems('x.json', gql({ access: 'write', input: { operation: 'CartCreate' } })), []));
 test('a mutation labelled read is refused', () => assert.equal(problems('x.json', gql({ input: { operation: 'CartAddLine' } })).length, 1));
-test('a commerce GraphQL read without an operation is refused', () => assert.equal(problems('commerce.json', { ...good, service: 'commerce', capabilities: [{ ...gql({ input: {} }) }] }).length, 1));
+test('a commerce GraphQL read without an operation is refused', () => assert.equal(problems('commerce.json', { ...good, service: 'commerce', capabilities: [{ ...good.capabilities[0], http: 'POST /g', graphql: true, input: {} }] }).length, 1));
 test('graphql: true on a GET is refused', () => assert.equal(problems('x.json', withAction({ graphql: true })).length, 1));
 test('login.flisk.si auth needs connect', () => {
   assert.equal(problems('x.json', { ...good, auth: 'login.flisk.si' }).length, 1);
