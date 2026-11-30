@@ -1,11 +1,104 @@
 {
   "service": "github",
-  "origin": "https://api.github.com",
-  "auth": "github-oauth",
+  "origin": "https://login.flisk.si/github",
+  "auth": "login.flisk.si",
+  "connect": "github-read",
+  "note": "Read-only. A site asks login.flisk.si for connect=github-read, receives a grant after the visitor signs in, and calls these paths on login.flisk.si/github/<path> with Authorization: Bearer <grant>. login makes the GitHub call and enforces GET and this list. Server to server only; the grant lasts 8 hours. Writes are not part of this connector.",
   "capabilities": [
-    { "id": "repos_list", "title": "List repositories", "does": "Lists repositories the signed-in user can reach.", "access": "read", "http": "GET /user/repos", "input": {} },
-    { "id": "file_read", "title": "Read a file", "does": "Reads a file or folder from a repository.", "access": "read", "http": "GET /repos/{owner}/{repo}/contents/{path}", "input": { "owner": "account", "repo": "repository", "path": "file path" } },
-    { "id": "file_write", "title": "Write a file", "does": "Creates or updates a file in a repository, as a commit.", "access": "write", "http": "PUT /repos/{owner}/{repo}/contents/{path}", "input": { "owner": "account", "repo": "repository", "path": "file path", "message": "commit message", "content": "base64 content", "sha": "required when updating" } },
-    { "id": "issue_create", "title": "Open an issue", "does": "Creates an issue in a repository.", "access": "write", "http": "POST /repos/{owner}/{repo}/issues", "input": { "owner": "account", "repo": "repository", "title": "issue title", "body": "optional text" } }
+    {
+      "id": "repos_list",
+      "title": "List repositories",
+      "does": "Lists repositories the signed-in user owns or can reach.",
+      "access": "read",
+      "http": "GET /user/repos",
+      "input": {}
+    },
+    {
+      "id": "orgs_list",
+      "title": "List organisations",
+      "does": "Lists the organisations the signed-in user belongs to.",
+      "access": "read",
+      "http": "GET /user/orgs",
+      "input": {}
+    },
+    {
+      "id": "org_repos",
+      "title": "List an organisation's repositories",
+      "does": "Lists repositories of an organisation the signed-in user can see, newest push first.",
+      "access": "read",
+      "http": "GET /orgs/{org}/repos",
+      "input": {
+        "org": "organisation login"
+      }
+    },
+    {
+      "id": "pulls_search",
+      "title": "Search pull requests",
+      "does": "Searches issues and pull requests the signed-in user can see, for example open PRs of an organisation.",
+      "access": "read",
+      "http": "GET /search/issues?q={q}",
+      "input": {
+        "q": "GitHub search query, e.g. is:pr is:open org:flisk-sh"
+      }
+    },
+    {
+      "id": "pulls_list",
+      "title": "List a repository's pull requests",
+      "does": "Lists pull requests of one repository.",
+      "access": "read",
+      "http": "GET /repos/{owner}/{repo}/pulls",
+      "input": {
+        "owner": "account",
+        "repo": "repository"
+      }
+    },
+    {
+      "id": "workflow_runs",
+      "title": "List workflow runs",
+      "does": "Lists runs of one workflow file, for example the GEL runs of a repository.",
+      "access": "read",
+      "http": "GET /repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
+      "input": {
+        "owner": "account",
+        "repo": "repository",
+        "workflow": "workflow file name, e.g. gel.yml"
+      }
+    },
+    {
+      "id": "run_jobs",
+      "title": "List the jobs of a run",
+      "does": "Lists the jobs of one workflow run and how each ended.",
+      "access": "read",
+      "http": "GET /repos/{owner}/{repo}/actions/runs/{run}/jobs",
+      "input": {
+        "owner": "account",
+        "repo": "repository",
+        "run": "run number"
+      }
+    },
+    {
+      "id": "job_logs",
+      "title": "Read a job log",
+      "does": "Reads the plain-text log of one job, for example to see which GEL guards failed.",
+      "access": "read",
+      "http": "GET /repos/{owner}/{repo}/actions/jobs/{job}/logs",
+      "input": {
+        "owner": "account",
+        "repo": "repository",
+        "job": "job number"
+      }
+    },
+    {
+      "id": "check_annotations",
+      "title": "Read a check run's annotations",
+      "does": "Reads the failure annotations of a check run, which say why a job never started (billing, runner).",
+      "access": "read",
+      "http": "GET /repos/{owner}/{repo}/check-runs/{check}/annotations",
+      "input": {
+        "owner": "account",
+        "repo": "repository",
+        "check": "check run number"
+      }
+    }
   ]
 }

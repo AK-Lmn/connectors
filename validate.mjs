@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const AUTH = ['none', 'login.flisk.si', 'fleet-key', 'host-key', 'github-oauth', 'google-api-key'];
+export const AUTH = ['none', 'login.flisk.si', 'fleet-key', 'host-key', 'github-oauth', 'linear-oauth', 'google-api-key'];
 export const ACCESS = ['read', 'write', 'spend'];
 
 export function problems(file, m) {
@@ -19,7 +19,7 @@ export function problems(file, m) {
     seen.add(c.id);
     if (!/^(GET|POST|PUT|PATCH|DELETE) \//.test(c.http || '')) out.push(`${c.id}: http must be a method and a path`);
     if (!ACCESS.includes(c.access)) out.push(`${c.id}: access must be read, write or spend`);
-    if (c.access === 'read' && !/^GET /.test(c.http || '')) out.push(`${c.id}: a read action must use GET`);
+    if (c.access === 'read' && !/^GET /.test(c.http || '') && !(c.graphql === true && /^POST /.test(c.http || ''))) out.push(`${c.id}: a read action must use GET (a GraphQL read may POST when it says graphql: true)`);
   }
   return out;
 }

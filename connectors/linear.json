@@ -1,0 +1,60 @@
+{
+  "service": "linear",
+  "origin": "https://api.linear.app",
+  "auth": "linear-oauth",
+  "note": "chat.flisk.si runs this today with a Linear OAuth app or a personal key saved in its Settings (see flisk-sh/chat docs/connectors.md). The connect flow is meant to move to login.flisk.si, like github (see docs/plan.md); this file describes what the connector can do either way.",
+  "capabilities": [
+    {
+      "id": "my_issues",
+      "title": "My issues",
+      "does": "Lists the open issues assigned to the signed-in user.",
+      "access": "read",
+      "http": "POST /graphql",
+      "graphql": true,
+      "input": {}
+    },
+    {
+      "id": "get_issue",
+      "title": "Open an issue",
+      "does": "Reads one issue by its key, such as ENG-123.",
+      "access": "read",
+      "http": "POST /graphql",
+      "graphql": true,
+      "input": {
+        "key": "issue key, e.g. ENG-123"
+      }
+    },
+    {
+      "id": "create_issue",
+      "title": "Create an issue",
+      "does": "Creates an issue in a team, only when the person asked for it. With several teams the team key is required.",
+      "access": "write",
+      "http": "POST /graphql",
+      "input": {
+        "title": "issue title",
+        "team": "team key, e.g. ENG"
+      }
+    },
+    {
+      "id": "close_issue",
+      "title": "Close an issue",
+      "does": "Moves an issue to its team's Done state, only when the person asked for it.",
+      "access": "write",
+      "http": "POST /graphql",
+      "input": {
+        "key": "issue key, written in capitals"
+      }
+    },
+    {
+      "id": "assign_issue",
+      "title": "Assign or unassign an issue",
+      "does": "Assigns an issue to a person matched by name (stops to ask when two match), or clears the assignee.",
+      "access": "write",
+      "http": "POST /graphql",
+      "input": {
+        "key": "issue key, written in capitals",
+        "to": "a name, or empty to unassign"
+      }
+    }
+  ]
+}
