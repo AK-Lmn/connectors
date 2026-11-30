@@ -8,7 +8,7 @@
     {
       "id": "categories_list",
       "title": "List categories",
-      "does": "Lists the store's categories. The shop treats categories as its collections.",
+      "does": "Lists the store's categories (unverified path, a guess). The shop treats categories as its collections.",
       "access": "read",
       "http": "GET /categories",
       "input": {}
@@ -80,7 +80,7 @@
     {
       "id": "checkout_url",
       "title": "Get the Thor checkout link",
-      "does": "Returns the cart's Thor checkoutUrl. The buyer finishes and pays on Thor's hosted checkout.",
+      "does": "Returns the cart's Thor checkoutUrl (unverified path, a guess: checkoutUrl may instead come back from cart_create or cart_add_line). The buyer finishes and pays on Thor's hosted checkout.",
       "access": "read",
       "http": "GET /cart/{id}/checkout-url",
       "input": {

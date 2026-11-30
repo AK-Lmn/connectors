@@ -22,7 +22,8 @@
 
 ## Open questions
 - Commerce: where does the Thor Storefront token live, and is it public by design or secret? How does the merchant hand it over (login-hosted form, or Thor OAuth)?
-- Commerce: Thor has no cart read or line remove/update in thor-bff, so a cart page can only show the create and add-line answers.
+- Commerce: no cart read or line remove/update was found in the thor-bff operations we looked at (not confirmed absent), so a cart page can only show the create and add-line answers.
+- Commerce: is `checkoutUrl` returned by CartCreate and CartAddLine? If so `checkout_url` (`GET /cart/{id}/checkout-url`) and `categories_list` (`GET /categories`) are unneeded or are login proxy routes, not Thor routes. Both paths are unverified guesses.
 - Commerce: the Storefront schema exposes only categories; real collections need the Admin key, which has no vault home. Categories stand in for collections.
 - Commerce: the operations are not yet checked against Thor's public schema.
 - Commerce vs thor as the connector name (a rename touches connectors and chat together).

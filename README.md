@@ -26,7 +26,7 @@ Two repos, no third place:
 
 Provider keys that are not a user's own sign-in stay in fleet's and host's vaults.
 
-Commerce (Thor) is described only. `flisk-sh/login` has no `connect=commerce-storefront` and no `/commerce/` allow-list proxy, and `src/grant.js` there is GitHub-specific. How a merchant hands over the Thor Storefront token (a login-hosted form, or a Thor OAuth flow if one exists) is undecided, and it is unconfirmed whether that token is public by design or secret. Nobody is asked for a token in chat; until login can supply the grant a shop stays in preview. The Storefront schema exposes only categories, so the connector treats categories as collections (real collections need the Admin key, which has no vault home). Thor has no cart read or line update/remove operation, so only create and add line are described. The file has not been checked against Thor's public schema and no live store was contacted. `commerce.json`, chat's future `capabilities/commerce.json` and login's `/commerce/` allow list must change together.
+Commerce (Thor) is described only. `flisk-sh/login` has no `connect=commerce-storefront` and no `/commerce/` allow-list proxy, and `src/grant.js` there is GitHub-specific. How a merchant hands over the Thor Storefront token (a login-hosted form, or a Thor OAuth flow if one exists) is undecided, and it is unconfirmed whether that token is public by design or secret. Nobody is asked for a token in chat; until login can supply the grant a shop stays in preview. The Storefront schema exposes only categories, so the connector treats categories as collections (real collections need the Admin key, which has no vault home). No cart read or line update/remove operation was found in the thor-bff operations we looked at, so only create and add line are described. Unverified: the file has not been checked against Thor's public schema, no live store was contacted, and the REST paths `GET /categories` and `GET /cart/{id}/checkout-url` are guesses (it is open whether `checkoutUrl` comes back from CartCreate and CartAddLine instead, and whether these are login proxy routes rather than Thor routes). `commerce.json`, chat's future `capabilities/commerce.json` and login's `/commerce/` allow list must change together.
 
 GitHub (read only) is built: see [flisk-sh/login](https://github.com/flisk-sh/login). Linear still runs inside `flisk-sh/chat` (its own OAuth app and `linear_tokens` table) and is the next one to move into `login`.
 
@@ -37,7 +37,7 @@ GitHub (read only) is built: see [flisk-sh/login](https://github.com/flisk-sh/lo
 | `service`, `origin` | Name (same as the file name) and https address |
 | `auth` | `none`, `login.flisk.si`, `fleet-key`, `host-key`, `github-oauth`, `linear-oauth` or `google-api-key` |
 | `connect` | For `login.flisk.si`: the option a site passes to `login.flisk.si/start?connect=...` to get a grant (`github-read`, `commerce-storefront`) |
-| `capabilities[].graphql` | `true` on a GraphQL action that only reads: it `POST`s, and is still `read` |
+| `capabilities[].graphql` | `true` on a GraphQL action: it must `POST`. A GraphQL read may `POST` and stays `read`, but its `input.operation` must be a query name (the validator refuses names such as `CartAddLine`). A write needs no flag |
 | `capabilities[].id`, `title`, `does` | What the action is |
 | `capabilities[].http` | Method and path |
 | `capabilities[].access` | `read`, `write` (changes something) or `spend` (may cost money) |
