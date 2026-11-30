@@ -21,10 +21,12 @@
 - [ ] ads, once it has code
 
 ## Open questions
-- Commerce: where does the Thor Storefront token live, and is it public by design or secret? How does the merchant hand it over (login-hosted form, or Thor OAuth)?
+- Commerce: Thor's docs (concepts/api/authentication) say a *public* Storefront project allows anonymous requests and only a *protected* one needs `X-Thor-Storefront-Token`. So a public store needs no secret at all, only ids. For a protected store the token is secret: where does it live, and how does the merchant hand it over (login-hosted form, or Thor OAuth)?
+- Commerce: how does a visitor get a store? Thor ships `npx create-thor-store` (guided browser onboarding that ends with project slug, token, price channel, market, currency). Could a fleet computer run it so the credentials land there and never in chat? Unconfirmed; the user does the browser steps.
 - Commerce: no cart read or line remove/update was found in the thor-bff operations we looked at (not confirmed absent), so a cart page can only show the create and add-line answers.
 - Commerce: is `checkoutUrl` returned by CartCreate and CartAddLine? If so `checkout_url` (`GET /cart/{id}/checkout-url`) and `categories_list` (`GET /categories`) are unneeded or are login proxy routes, not Thor routes. Both paths are unverified guesses.
-- Commerce: the Storefront schema exposes only categories; real collections need the Admin key, which has no vault home. Categories stand in for collections.
+- Commerce: Thor has real collections (flat, ordered, curated; docs concepts/catalog/collections) but they were only seen on the Admin side, which needs `X-Api-Key` and has no vault home. Whether the Storefront API lists them is unchecked (Thor says not to infer Storefront capabilities from Admin types). Categories stand in until checked.
+- Commerce: Thor's store context is `storeId` (not the project slug), price channel, `priceCurrency`/`priceCountry` for the catalog and `currency`/`countryCode` for carts, optional locale, optional B2B company location. It must stay identical from product pages to cart. The server keeps the market-to-ids mapping; the browser only picks a market.
 - Commerce: the operations are not yet checked against Thor's public schema.
 - Commerce vs thor as the connector name (a rename touches connectors and chat together).
 - Who pays for Google Maps?
