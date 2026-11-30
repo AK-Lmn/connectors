@@ -14,11 +14,19 @@
 - [ ] founder runs approved tasks on fleet
 - [x] GitHub and Google Maps description files
 - [x] Connect GitHub accounts, read only: `login.flisk.si/start?connect=github-read` gives a site an 8-hour grant; `login.flisk.si/github/<path>` makes the read
+- [x] Thor commerce description file (`commerce.json`)
+- [ ] Connect Thor stores in login (`connect=commerce-storefront`) and a `/commerce/` allow-list proxy that changes together with `commerce.json`
 - [ ] Move Linear's OAuth app and token table from chat into login (`connect=linear`)
 - [ ] Google Maps (decide who pays for the key)
 - [ ] ads, once it has code
 
 ## Open questions
+- Commerce: where does the Thor Storefront token live, and is it public by design or secret? How does the merchant hand it over (login-hosted form, or Thor OAuth)?
+- Commerce: no cart read or line remove/update was found in the thor-bff operations we looked at (not confirmed absent), so a cart page can only show the create and add-line answers.
+- Commerce: is `checkoutUrl` returned by CartCreate and CartAddLine? If so `checkout_url` (`GET /cart/{id}/checkout-url`) and `categories_list` (`GET /categories`) are unneeded or are login proxy routes, not Thor routes. Both paths are unverified guesses.
+- Commerce: the Storefront schema exposes only categories; real collections need the Admin key, which has no vault home. Categories stand in for collections.
+- Commerce: the operations are not yet checked against Thor's public schema.
+- Commerce vs thor as the connector name (a rename touches connectors and chat together).
 - Who pays for Google Maps?
 - May agents outside Flisk use these connectors in the first version?
 - Whose provider account runs founder's fleet tasks?

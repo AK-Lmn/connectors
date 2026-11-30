@@ -13,3 +13,26 @@ test('a wrong file name is refused', () => assert.equal(problems('y.json', good)
 test('a GraphQL read may POST when it says so', () => assert.deepEqual(problems('x.json', withAction({ http: 'POST /graphql', graphql: true })), []));
 test('a read that POSTs without graphql is refused', () => assert.equal(problems('x.json', withAction({ http: 'POST /a' })).length, 1));
 test('linear-oauth is a known auth', () => assert.deepEqual(problems('x.json', { ...good, auth: 'linear-oauth' }), []));
+const gql = (change) => withAction({ http: 'POST /g', graphql: true, input: { operation: 'ProductGrid' }, ...change });
+test('a write may POST with graphql: true', () => assert.deepEqual(problems('x.json', gql({ access: 'write', input: { operation: 'CartCreate' } })), []));
+test('a mutation labelled read is refused', () => assert.equal(problems('x.json', gql({ input: { operation: 'CartAddLine' } })).length, 1));
+test('a commerce GraphQL read without an operation is refused', () => assert.equal(problems('commerce.json', { ...good, service: 'commerce', capabilities: [{ ...good.capabilities[0], http: 'POST /g', graphql: true, input: {} }] }).length, 1));
+test('graphql: true on a GET is refused', () => assert.equal(problems('x.json', withAction({ graphql: true })).length, 1));
+test('login.flisk.si auth needs connect', () => {
+  assert.equal(problems('x.json', { ...good, auth: 'login.flisk.si' }).length, 1);
+  assert.deepEqual(problems('x.json', { ...good, auth: 'login.flisk.si', connect: 'x' }), []);
+});
+const shop = (change) => ({ ...good, service: 'commerce', capabilities: [{ ...good.capabilities[0], ...change }] });
+test('commerce refuses a pay or order action', () => {
+  assert.equal(problems('commerce.json', shop({ id: 'order_create' })).length, 1);
+  assert.equal(problems('commerce.json', shop({ id: 'pay_cart' })).length, 1);
+});
+test('commerce refuses a price in an input', () => {
+  assert.equal(problems('commerce.json', shop({ input: { price: 'x' } })).length, 1);
+  assert.equal(problems('commerce.json', shop({ input: { total: 'x' } })).length, 1);
+});
+test('a POST read needs graphql: true, a GET read does not', () => {
+  assert.deepEqual(problems('x.json', withAction({ http: 'POST /storefront/graphql', graphql: true })), []);
+  assert.equal(problems('x.json', withAction({ http: 'POST /storefront/graphql' })).length, 1);
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET /categories' })), []);
+});

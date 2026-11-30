@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const AUTH = ['none', 'login.flisk.si', 'fleet-key', 'host-key', 'github-oauth', 'linear-oauth', 'google-api-key'];
 export const ACCESS = ['read', 'write', 'spend'];
+// A GraphQL read must name its operation, and the name must not look like a mutation.
+export const MUTATION_NAME = /^(Cart|Create|Add|Update|Remove|Delete|Set|Checkout|Pay|Order|Place|Submit)/i;
 
 export function problems(file, m) {
   const out = [];
@@ -12,6 +14,7 @@ export function problems(file, m) {
   if (!/^https:\/\//.test(m.origin || '')) out.push('origin must be an https address');
   if (!AUTH.includes(m.auth)) out.push(`auth must be one of: ${AUTH.join(', ')}`);
   if (!Array.isArray(m.capabilities) || !m.capabilities.length) return [...out, 'capabilities must be a non-empty list'];
+  if (m.auth === 'login.flisk.si' && !m.connect) out.push('connect is required when auth is login.flisk.si');
   const seen = new Set();
   for (const c of m.capabilities) {
     if (!c.id || !c.title || !c.does) out.push(`${c.id || '?'}: needs id, title and does`);
@@ -20,6 +23,17 @@ export function problems(file, m) {
     if (!/^(GET|POST|PUT|PATCH|DELETE) \//.test(c.http || '')) out.push(`${c.id}: http must be a method and a path`);
     if (!ACCESS.includes(c.access)) out.push(`${c.id}: access must be read, write or spend`);
     if (c.access === 'read' && !/^GET /.test(c.http || '') && !(c.graphql === true && /^POST /.test(c.http || ''))) out.push(`${c.id}: a read action must use GET (a GraphQL read may POST when it says graphql: true)`);
+    if (c.graphql === true && !/^POST /.test(c.http || '')) out.push(`${c.id}: graphql: true needs a POST`);
+    if (c.access === 'read' && c.graphql === true) {
+      const op = c.input && c.input.operation;
+      // Older files (linear) do not name operations; commerce must.
+      if (m.service === 'commerce' && (typeof op !== 'string' || !op)) out.push(`${c.id}: a GraphQL read needs input.operation`);
+      else if (typeof op === 'string' && MUTATION_NAME.test(op)) out.push(`${c.id}: operation ${op} looks like a mutation, so it cannot be read`);
+    }
+    if (m.service === 'commerce') {
+      if (/pay|order/i.test(c.id || '')) out.push(`${c.id}: commerce has no pay or order action (checkout is Thor hosted)`);
+      for (const k of Object.keys(c.input || {})) if (/price|amount|total/i.test(k)) out.push(`${c.id}: input ${k} looks like a price; Thor computes every price`);
+    }
   }
   return out;
 }
