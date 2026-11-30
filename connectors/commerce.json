@@ -1,0 +1,91 @@
+{
+  "service": "commerce",
+  "origin": "https://login.flisk.si/commerce",
+  "auth": "login.flisk.si",
+  "connect": "commerce-storefront",
+  "note": "Thor commerce, one grant per store. A site asks login.flisk.si for connect=commerce-storefront and calls these paths on login.flisk.si/commerce/<path> with Authorization: Bearer <grant>. Server to server only. Thor computes every price; nothing here takes or returns a price we calculated. Checkout is Thor hosted: checkout_url returns the cart's Thor checkoutUrl and the buyer pays there. There is no pay or create-order action. No key is held in this repo. Not built yet: see docs/plan.md.",
+  "capabilities": [
+    {
+      "id": "categories_list",
+      "title": "List categories",
+      "does": "Lists the store's categories. The shop treats categories as its collections.",
+      "access": "read",
+      "http": "GET /categories",
+      "input": {}
+    },
+    {
+      "id": "products_list",
+      "title": "List products",
+      "does": "Lists a page of products with Thor's own prices (operation ProductGrid), optionally filtered by search text or category.",
+      "access": "read",
+      "http": "POST /storefront/graphql",
+      "graphql": true,
+      "input": {
+        "operation": "ProductGrid",
+        "search": "optional search text, at most 200 characters",
+        "categoryId": "optional category id",
+        "after": "optional cursor from the previous page"
+      }
+    },
+    {
+      "id": "product_get",
+      "title": "Read a product",
+      "does": "Reads one product with its variants and Thor's prices (operation ProductDetail).",
+      "access": "read",
+      "http": "POST /storefront/graphql",
+      "graphql": true,
+      "input": {
+        "operation": "ProductDetail",
+        "id": "product id"
+      }
+    },
+    {
+      "id": "product_price",
+      "title": "Re-read a product's price",
+      "does": "Refreshes the price Thor currently gives for one product (operation ProductPrice).",
+      "access": "read",
+      "http": "POST /storefront/graphql",
+      "graphql": true,
+      "input": {
+        "operation": "ProductPrice",
+        "id": "product id"
+      }
+    },
+    {
+      "id": "cart_create",
+      "title": "Create a cart",
+      "does": "Creates an empty Thor cart (operation CartCreate), optionally for one market.",
+      "access": "write",
+      "http": "POST /storefront/graphql",
+      "graphql": true,
+      "input": {
+        "operation": "CartCreate",
+        "marketId": "optional market id"
+      }
+    },
+    {
+      "id": "cart_add_line",
+      "title": "Add a line to a cart",
+      "does": "Adds a product variant to a Thor cart (operation CartAddLine). Thor returns the cart with its prices and totals.",
+      "access": "write",
+      "http": "POST /storefront/graphql",
+      "graphql": true,
+      "input": {
+        "operation": "CartAddLine",
+        "cartId": "cart id from cart_create",
+        "variantId": "product variant id",
+        "quantity": "whole number, 1 to 10000"
+      }
+    },
+    {
+      "id": "checkout_url",
+      "title": "Get the Thor checkout link",
+      "does": "Returns the cart's Thor checkoutUrl. The buyer finishes and pays on Thor's hosted checkout.",
+      "access": "read",
+      "http": "GET /cart/{id}/checkout-url",
+      "input": {
+        "id": "cart id"
+      }
+    }
+  ]
+}

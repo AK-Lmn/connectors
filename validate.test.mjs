@@ -13,3 +13,9 @@ test('a wrong file name is refused', () => assert.equal(problems('y.json', good)
 test('a GraphQL read may POST when it says so', () => assert.deepEqual(problems('x.json', withAction({ http: 'POST /graphql', graphql: true })), []));
 test('a read that POSTs without graphql is refused', () => assert.equal(problems('x.json', withAction({ http: 'POST /a' })).length, 1));
 test('linear-oauth is a known auth', () => assert.deepEqual(problems('x.json', { ...good, auth: 'linear-oauth' }), []));
+test('a write is not labelled read', () => assert.equal(problems('x.json', withAction({ http: 'POST /a', graphql: true, access: 'write' })).length, 0));
+test('a POST read needs graphql: true, a GET read does not', () => {
+  assert.deepEqual(problems('x.json', withAction({ http: 'POST /storefront/graphql', graphql: true })), []);
+  assert.equal(problems('x.json', withAction({ http: 'POST /storefront/graphql' })).length, 1);
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET /categories' })), []);
+});

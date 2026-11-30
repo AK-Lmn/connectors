@@ -10,11 +10,12 @@ calls a service or enforces approval.
 | [fleet](connectors/fleet.json) | fleet API key | 6 |
 | [host](connectors/host.json) | host API key | 5 |
 | [github](connectors/github.json) | login.flisk.si, `connect=github-read` | 9 (read only) |
+| [commerce](connectors/commerce.json) | login.flisk.si, `connect=commerce-storefront` (not built in login yet) | 7 (Thor prices and hosted checkout; no pay or order action) |
 | [linear](connectors/linear.json) | Linear OAuth (moving to login.flisk.si) | 5 |
 | [google-maps](connectors/google-maps.json) | Google API key, billed | 2 |
 | [maps](connectors/maps.json) | none (maps.flisk.si, free) | 3 |
 
-Not yet: ads, which has no API to describe. See [docs/plan.md](docs/plan.md).
+Not yet: ads, which has no API to describe. Also not yet: the commerce connect in `login` (see below). See [docs/plan.md](docs/plan.md).
 
 ## Where connections live
 
@@ -25,6 +26,8 @@ Two repos, no third place:
 
 Provider keys that are not a user's own sign-in stay in fleet's and host's vaults.
 
+Commerce (Thor) is described only. `flisk-sh/login` has no `connect=commerce-storefront` and no `/commerce/` allow-list proxy, and `src/grant.js` there is GitHub-specific. How a merchant hands over the Thor Storefront token (a login-hosted form, or a Thor OAuth flow if one exists) is undecided, and it is unconfirmed whether that token is public by design or secret. Nobody is asked for a token in chat; until login can supply the grant a shop stays in preview. The Storefront schema exposes only categories, so the connector treats categories as collections (real collections need the Admin key, which has no vault home). Thor has no cart read or line update/remove operation, so only create and add line are described. The file has not been checked against Thor's public schema and no live store was contacted. `commerce.json`, chat's future `capabilities/commerce.json` and login's `/commerce/` allow list must change together.
+
 GitHub (read only) is built: see [flisk-sh/login](https://github.com/flisk-sh/login). Linear still runs inside `flisk-sh/chat` (its own OAuth app and `linear_tokens` table) and is the next one to move into `login`.
 
 ## Format
@@ -33,7 +36,7 @@ GitHub (read only) is built: see [flisk-sh/login](https://github.com/flisk-sh/lo
 | --- | --- |
 | `service`, `origin` | Name (same as the file name) and https address |
 | `auth` | `none`, `login.flisk.si`, `fleet-key`, `host-key`, `github-oauth`, `linear-oauth` or `google-api-key` |
-| `connect` | For `login.flisk.si`: the option a site passes to `login.flisk.si/start?connect=...` to get a grant (`github-read`) |
+| `connect` | For `login.flisk.si`: the option a site passes to `login.flisk.si/start?connect=...` to get a grant (`github-read`, `commerce-storefront`) |
 | `capabilities[].graphql` | `true` on a GraphQL action that only reads: it `POST`s, and is still `read` |
 | `capabilities[].id`, `title`, `does` | What the action is |
 | `capabilities[].http` | Method and path |
