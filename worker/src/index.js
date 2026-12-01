@@ -1,0 +1,131 @@
+// connectors.flisk.si: one Worker that owns every connector.
+// Apps (chat, build, code, account) call it server to server with "Authorization: App <fa1 token>".
+// Routes:
+//   GET  /api/connections                    read        list connectors with this user's status
+//   POST /api/call                           any scope   run an action (read now; write/spend -> 202 pending)
+//   POST /api/pending/<id>/approve           approve     run a pending call once
+//   POST /api/revoke-all                     manage      revoke every grant of this user
+//   POST /mcp                                read        JSON-RPC MCP server (list_connections, describe, call)
+//   POST /connect/<name>/start               form t (manage) + return: top-level navigation to the provider
+//   GET  /oauth/<name>/callback              provider return: stores the grant, 303 to return
+//   GET  /oauth/<name>-client.json           public OAuth client metadata
+
+import { CATALOG } from './catalog.generated.js';
+import { createCatalog } from './catalog.js';
+import { listConnections } from './connections.js';
+import { VaultUnavailable, revokeAll, vaultKey } from './vault.js';
+import { appSecrets, authenticate, isBrowserCall, json } from './http.js';
+import { approvePending, handleMcp, runCall } from './gateway.js';
+import { callback, clientDocument, startConnect } from './oauth.js';
+
+export { json, appSecrets };
+
+let defaultCatalog;
+export function defaultDeps() {
+  defaultCatalog ||= createCatalog(CATALOG);
+  return { fetch: (...args) => fetch(...args), now: () => Math.floor(Date.now() / 1000), catalog: defaultCatalog };
+}
+
+const methodNotAllowed = () => json(405, { error: 'method' });
+
+export async function handle(req, env, deps = {}) {
+  const d = { ...defaultDeps(), ...deps };
+  const { pathname } = new URL(req.url);
+  if (isBrowserCall(req, pathname)) return json(403, { error: 'browser_refused' });
+
+  const ctx = { env, db: env && env.DB, deps: d, catalog: d.catalog };
+  try {
+    if (pathname === '/api/connections') {
+      if (req.method !== 'GET') return methodNotAllowed();
+      const auth = await authenticate(req, env, d, 'read');
+      if (auth.response) return auth.response;
+      vaultKey(env);
+      return json(200, { connections: await listConnections(ctx.db, auth.claims.login, d.catalog) });
+    }
+
+    if (pathname === '/api/call') {
+      if (req.method !== 'POST') return methodNotAllowed();
+      const auth = await authenticate(req, env, d);
+      if (auth.response) return auth.response;
+      let body;
+      try {
+        body = await req.json();
+      } catch {
+        return json(400, { error: 'json' });
+      }
+      if (!body || typeof body !== 'object' || typeof body.connector !== 'string' || typeof body.action !== 'string') {
+        return json(400, { error: 'connector_and_action' });
+      }
+      const out = await runCall(ctx, auth.claims, body.connector, body.action, body.args);
+      return json(out.status, out.body);
+    }
+
+    const approve = pathname.match(/^\/api\/pending\/([A-Za-z0-9_-]{1,64})\/approve$/);
+    if (approve) {
+      if (req.method !== 'POST') return methodNotAllowed();
+      const auth = await authenticate(req, env, d, 'approve');
+      if (auth.response) return auth.response;
+      const out = await approvePending(ctx, auth.claims, approve[1]);
+      return json(out.status, out.body);
+    }
+
+    if (pathname === '/api/revoke-all') {
+      if (req.method !== 'POST') return methodNotAllowed();
+      const auth = await authenticate(req, env, d, 'manage');
+      if (auth.response) return auth.response;
+      vaultKey(env);
+      return json(200, { revoked: await revokeAll(ctx.db, auth.claims.login, d.now()) });
+    }
+
+    if (pathname === '/mcp') {
+      if (req.method !== 'POST') return methodNotAllowed();
+      const auth = await authenticate(req, env, d, 'read');
+      if (auth.response) return auth.response;
+      vaultKey(env);
+      return handleMcp(req, ctx, auth.claims);
+    }
+
+    const start = pathname.match(/^\/connect\/([a-z0-9-]+)\/start$/);
+    if (start) {
+      if (req.method !== 'POST') return methodNotAllowed();
+      const desc = connectorOf(d.catalog, start[1]);
+      if (!desc) return json(404, { error: 'not_found' });
+      vaultKey(env);
+      return startConnect(req, ctx, desc);
+    }
+
+    const back = pathname.match(/^\/oauth\/([a-z0-9-]+)\/callback$/);
+    if (back) {
+      if (req.method !== 'GET') return methodNotAllowed();
+      const desc = connectorOf(d.catalog, back[1]);
+      if (!desc) return json(404, { error: 'not_found' });
+      vaultKey(env);
+      return callback(req, ctx, desc);
+    }
+
+    const client = pathname.match(/^\/oauth\/([a-z0-9-]+)-client\.json$/);
+    if (client) {
+      if (req.method !== 'GET') return methodNotAllowed();
+      const desc = connectorOf(d.catalog, client[1]);
+      if (!desc) return json(404, { error: 'not_found' });
+      return json(200, clientDocument(desc));
+    }
+  } catch (err) {
+    if (err instanceof VaultUnavailable) return json(503, { error: 'vault_unavailable' });
+    throw err;
+  }
+
+  return json(404, { error: 'not_found' });
+}
+
+// An OAuth connector (kind oauth with its oauth block), or null.
+function connectorOf(catalog, name) {
+  const desc = catalog.get(name);
+  return desc && desc.kind === 'oauth' && desc.oauth ? desc : null;
+}
+
+export default {
+  fetch(req, env) {
+    return handle(req, env, defaultDeps());
+  },
+};
