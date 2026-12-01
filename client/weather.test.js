@@ -36,3 +36,15 @@ test('a long run of trailing punctuation is handled in linear time', () => {
   expect(out).toEqual({ cmd: 'forecast', place: 'Bled' });
   expect(Date.now() - t0).toBeLessThan(200);
 });
+
+// "weather Ljubljana" (no "in") must take the fast path, not wait for the model.
+test('a bare place after or before the word is a forecast', () => {
+  expect(parseWeatherCommand('weather Ljubljana')).toEqual({ cmd: 'forecast', place: 'Ljubljana' });
+  expect(parseWeatherCommand('Weather New York')).toEqual({ cmd: 'forecast', place: 'New York' });
+  expect(parseWeatherCommand('forecast Bled')).toEqual({ cmd: 'forecast', place: 'Bled' });
+  expect(parseWeatherCommand('Ljubljana weather')).toEqual({ cmd: 'forecast', place: 'Ljubljana' });
+  expect(parseWeatherCommand('Bled forecast?')).toEqual({ cmd: 'forecast', place: 'Bled' });
+});
+test('a request about something else is still not a place', () => {
+  for (const s of ['weather app', 'weather api', 'weather like', 'weather today', 'build a weather app', 'weather app for my shop', 'my weather']) expect(parseWeatherCommand(s)).toBeNull();
+});
