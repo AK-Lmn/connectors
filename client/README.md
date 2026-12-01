@@ -37,6 +37,7 @@ Package exports: `./*` maps to `./*.js`. So `.../weather` is `weather.js` and `.
 | `studio.js` | `parseStudioCommand(text)` | `remove the background` (`removeBackground`), `crop to square` (`crop`, with a ratio or `null`), and OCR. Returns `{cmd, ...}` or `null`. Runs `studio.open_editor` and `ocr.read_text`. Input over 80 characters is `null`. |
 | `voice.js` | `parseVoiceCommand(text)`, `isReadAloudCommand(text)` | `hey flisk ...` (the wake phrase, with a command or a task) and `read it to me`. Returns `{cmd, ...}` or `null`. Speaking runs `voice.speak`. |
 | `github.js` | `parseGithubCommand(text)` | `open my pull requests`, `open pr 12`, `show issue 7 in owner/repo`, `open owner/repo#12`. Returns `{cmd, number, repo?}` or `null`. The app then calls the gateway: `github.my_pull_requests`, `github.get_pull_request`, `github.get_issue`, or `github.find_item_repo` when no repo is named. |
+| `slack.js` | `parseSlackCommand(text)` | `post to slack`, `send X to slack #ops`, `search slack for X`. Returns `{cmd: 'post-message', channel, message}`, `{cmd: 'search-slack', query}` or `null`. Posting still needs approval in the gateway. |
 
 A parser is for a fixed command. It is not for free text: a model reads free text and calls the gateway directly.
 Adding a parser means one file here, one test file next to it, and nothing in the Worker.
