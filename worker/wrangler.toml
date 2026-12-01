@@ -13,7 +13,7 @@ PUBLIC_ORIGIN = "https://connectors.flisk.si"
 [[d1_databases]]
 binding = "DB"
 database_name = "flisk-connectors"
-database_id = "TO_BE_SET"
+database_id = "50c2766b-df65-4cb8-b6c6-8f9c8957b0b9"
 
 [[routes]]
 pattern = "connectors.flisk.si"
