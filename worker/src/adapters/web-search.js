@@ -487,8 +487,9 @@ export const isPrivateHost = (raw) => {
 export const isPrivateAddress = (ip) => {
   const a = String(ip ?? '').trim().toLowerCase();
   if (a.includes(':')) {
-    const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a);
-    if (mapped) return isPrivateIPv4(mapped[1]);
+    // IPv4 carried inside IPv6 (IPv4-mapped in dotted or hex form, NAT64 64:ff9b::/96, 6to4 2002::/16) reaches an IPv4
+    // address this check does not read from the hex digits: refused, since no public name needs such an answer.
+    if (/^(::ffff:|64:ff9b:|2002:)/.test(a)) return true;
     return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a) || !/^[0-9a-f:]+$/.test(a);
   }
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(a) ? isPrivateIPv4(a) : true;
