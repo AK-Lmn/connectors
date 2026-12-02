@@ -483,12 +483,52 @@ export const isPrivateHost = (raw) => {
   return isPrivateIPv4(host);
 };
 
+// The eight 16-bit groups of an IPv6 address (a dotted tail is taken as two groups), or null when it is not one.
+const ipv6Groups = (a) => {
+  let s = a;
+  const tail = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+  if (tail) {
+    const b = [1, 2, 3, 4].map((i) => Number(tail[i + 1]));
+    if (b.some((x) => x > 255)) return null;
+    s = `${tail[1]}${((b[0] << 8) | b[1]).toString(16)}:${((b[2] << 8) | b[3]).toString(16)}`;
+  }
+  const halves = s.split('::');
+  if (halves.length > 2 || !/^[0-9a-f:]*$/.test(s)) return null;
+  const side = (h) => (h === '' ? [] : h.split(':'));
+  const head = side(halves[0]);
+  const rest = halves.length === 2 ? side(halves[1]) : [];
+  const fill = 8 - head.length - rest.length;
+  if (halves.length === 2 ? fill < 1 : head.length !== 8) return null;
+  const parts = [...head, ...Array(halves.length === 2 ? fill : 0).fill('0'), ...rest];
+  if (parts.length !== 8 || parts.some((p) => !/^[0-9a-f]{1,4}$/.test(p))) return null;
+  return parts.map((p) => parseInt(p, 16));
+};
+
+// The IPv4 address an IPv6 address carries in its last 32 bits, for the forms that embed one: IPv4-mapped (::ffff:a.b.c.d),
+// SIIT translated (::ffff:0:a.b.c.d), IPv4-compatible (::a.b.c.d), NAT64 (64:ff9b::/96 and its local-use 64:ff9b:1::/48)
+// and 6to4 (2002::/16). Each is refused when its embedded IPv4 is private, however it is written (dotted or hex).
+const embeddedIPv4 = (g) => {
+  const zero = (from, to) => g.slice(from, to).every((x) => x === 0);
+  const isMapped = zero(0, 5) && g[5] === 0xffff;
+  const isSiit = zero(0, 4) && g[4] === 0xffff && g[5] === 0;
+  const isCompat = zero(0, 6);
+  const isNat64 = g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6);
+  const is6to4 = g[0] === 0x2002;
+  if (isMapped || isSiit || isCompat || isNat64) return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join('.');
+  if (is6to4) return [g[1] >> 8, g[1] & 255, g[2] >> 8, g[2] & 255].join('.');
+  return null;
+};
+
 // An address a name resolved to. Anything that is not a plain IPv4 or IPv6 address is refused.
 export const isPrivateAddress = (ip) => {
   const a = String(ip ?? '').trim().toLowerCase();
   if (a.includes(':')) {
-    const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a);
-    if (mapped) return isPrivateIPv4(mapped[1]);
+    const g = ipv6Groups(a);
+    if (!g) return true;
+    // The local-use NAT64 prefix (64:ff9b:1::/48) is for private networks: refused whole, its embedded address is not read.
+    if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true;
+    const v4 = embeddedIPv4(g);
+    if (v4) return isPrivateIPv4(v4);
     return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a) || !/^[0-9a-f:]+$/.test(a);
   }
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(a) ? isPrivateIPv4(a) : true;

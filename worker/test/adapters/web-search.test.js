@@ -403,6 +403,15 @@ describe('read (a public page or feed, with the private-address guard)', () => {
     }
   });
 
+  test('a private IPv4 address written in hex IPv6 form (mapped, SIIT, NAT64, 6to4, compatible) is refused, as its dotted form is', async () => {
+    for (const ip of ['::ffff:7f00:1', '::ffff:0a00:0005', '::ffff:0:7f00:1', '64:ff9b::7f00:1', '64:ff9b::a00:5', '2002:7f00:1::', '::7f00:1']) {
+      let calls = 0;
+      const fetch = async () => { calls++; return html('x'); };
+      await expect(call({ action: 'read', args: { url: 'http://rebind-test.example/' }, env: {}, fetch, resolve: async () => [ip] })).rejects.toMatchObject({ status: 400 });
+      expect(calls).toBe(0);
+    }
+  });
+
   test('a redirect to a public-looking name that resolves to a private address is refused on that hop', async () => {
     const calls = [];
     const fetch = async (u) => {
@@ -443,6 +452,8 @@ describe('read (a public page or feed, with the private-address guard)', () => {
   test('isPrivateAddress refuses private and local addresses and allows public ones', () => {
     for (const ip of ['127.0.0.1', '10.0.0.1', '::1', 'fc00::1', '::ffff:10.0.0.1']) expect(isPrivateAddress(ip)).toBe(true);
     for (const ip of ['93.184.216.34', '2606:4700::1111']) expect(isPrivateAddress(ip)).toBe(false);
+    for (const ip of ['::ffff:808:808', '64:ff9b::808:808', '2002:5db8:d822::']) expect(isPrivateAddress(ip)).toBe(false);
+    for (const ip of ['::ffff:7f00:1', '::ffff:0:7f00:1', '64:ff9b::7f00:1', '::7f00:1', '2002:7f00:1::']) expect(isPrivateAddress(ip)).toBe(true);
   });
 
   test('isPrivateHost knows loopback, private, link-local and local names', () => {
