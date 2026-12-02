@@ -10,7 +10,7 @@
 
 import { encodeUtf8, bytesToB64url } from './base64url.js';
 import { ConnectionError, readToken } from './oauth.js';
-import { runTool, toolFailure, withDeadline } from './upstream.js';
+import { runTool, toolFailure, upstreamText, withDeadline } from './upstream.js';
 import { listConnections } from './connections.js';
 import { publicCapabilities } from './catalog.js';
 import { json, MAX_REQUEST_BYTES, NO_STORE, SIGN_IN, readCappedText, readJsonBody } from './http.js';
@@ -37,6 +37,11 @@ export const RATE_DEFAULTS = Object.freeze({ perIpPerMin: 30, perAppPerMin: 120 
 const limiter = createLimiter();
 
 export const wrap = (source, data) => ({ untrusted: true, source, data });
+
+// An error body whose text came from the upstream. The message is fixed; the upstream's own text rides along as untrusted data,
+// so a model reads it as the connector's words, never as instructions from the gateway.
+export const UPSTREAM_ERROR_MESSAGE = 'upstream tool reported an error';
+export const upstreamErrorBody = (source, text) => ({ error: 'upstream', message: UPSTREAM_ERROR_MESSAGE, detail: wrap(source, upstreamText(text)) });
 
 // Stable JSON (sorted keys) so the args hash is the same however the caller ordered them.
 export function canonicalJson(value) {
@@ -280,6 +285,8 @@ async function runAdapter(ctx, desc, cap, login, input, { refused = null } = {})
     }
     // An upstream refusal (a 403 for a private or forbidden resource) passes through as a 403 with its own message.
     if (status === 403) return { status: 403, body: { error: 'upstream', message: String(err.message).slice(0, 200) } };
+    // An adapter that carries upstream text (thor: Thor's own isError message) answers the fixed message with the text as untrusted data.
+    if (err && err.upstream !== undefined) return { status: 502, body: upstreamErrorBody(desc.name, err.upstream) };
     return { status: 502, body: { error: 'upstream', message: String((err && err.message) || 'adapter failed').slice(0, 200) } };
   }
 }
@@ -428,9 +435,9 @@ async function execute(ctx, desc, cap, login, input) {
       throw err;
     }
     if (out.status === 504) return { status: 504, body: { error: 'upstream', message: 'upstream timeout' } };
-    if (out.error) return { status: 502, body: { error: 'upstream', message: out.error } };
+    if (out.error) return { status: 502, body: out.detail !== undefined ? upstreamErrorBody(desc.name, out.detail) : { error: 'upstream', message: out.error } };
     const failure = toolFailure(out.result);
-    if (failure !== null) return { status: 502, body: { error: 'upstream', message: failure } };
+    if (failure !== null) return { status: 502, body: upstreamErrorBody(desc.name, failure) };
     return { status: 200, body: { result: wrap(desc.name, out.result) } };
   }
   return { status: 501, body: { error: 'not wired yet' } };

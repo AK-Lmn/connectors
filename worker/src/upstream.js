@@ -116,16 +116,24 @@ export async function runTool(desc, fetchImpl, token, toolName, args, { timeoutM
   if (call.tooLarge) return { status: 502, error: 'upstream answer too large' };
   if (!call.msg) return { status: 502, error: 'upstream gave no answer' };
   if (call.msg.error) {
-    return { status: 502, error: String(call.msg.error.message || 'upstream error').slice(0, 200) };
+    // The upstream's own error text is not an error message: it is returned as detail, for the caller to wrap as untrusted data.
+    return { status: 502, error: 'upstream returned an error', detail: upstreamText(call.msg.error.message || 'upstream error') };
   }
   return { status: 200, result: call.msg.result ?? null };
 }
 
-// The failure text of a tools/call result that the MCP server marks with isError: true (its first text part, at most 200
-// characters), else null. runTool keeps such a result as 200 so a caller can read it; a caller that treats it as a failure
+// Upstream-derived text, for an error body: control characters stripped (C0, DEL, C1, bidi overrides and isolates, line and
+// zero-width characters), then the first 200 characters by code point. Never a raw upstream message on its own.
+const UPSTREAM_UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060\u2066-\u2069\ufeff]/g;
+export function upstreamText(text) {
+  return Array.from(String(text ?? '').replace(UPSTREAM_UNSAFE_CHARS, '')).slice(0, 200).join('');
+}
+
+// The failure text of a tools/call result that the MCP server marks with isError: true (its first text part, whole; a caller that
+// returns it cuts and cleans it with upstreamText), else null. runTool keeps such a result as 200 so a caller can read it; a caller that treats it as a failure
 // (the gateway's MCP read, the thor adapter) answers 502 with this text.
 export function toolFailure(result) {
   if (!result || result.isError !== true) return null;
   const part = Array.isArray(result.content) ? result.content.find((c) => c && c.type === 'text' && typeof c.text === 'string') : undefined;
-  return (part ? part.text : 'upstream tool reported an error').slice(0, 200);
+  return part ? part.text : 'upstream tool reported an error';
 }
