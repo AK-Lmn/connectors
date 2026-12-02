@@ -8,6 +8,8 @@ import { transportOf } from '../../src/gateway.js';
 import { appAuth, ENV, harness, NOW } from '../support.js';
 import { saveGrant } from '../../src/vault.js';
 
+const ENV_ON = { ...ENV, SLACK_ENABLED: 'true' };
+
 const API = 'https://slack.com/api';
 const env = { SLACK_ENABLED: 'true' };
 const token = 'xoxp-user-token';
@@ -232,6 +234,25 @@ describe('catalog and gateway', () => {
     expect(calls.length).toBe(0);
   });
 
+  test('a pending post_message carries a readable summary that names the channel and the text', async () => {
+    const h = harness({
+      catalog: createCatalog(CATALOG),
+      fetch: async () => new Response('{}', { status: 200 }),
+    });
+    // A write with no Slack connection is refused before it is parked, so the test connects first.
+    await saveGrant(h.db, ENV, 'alice', 'slack', { access: 'xoxb-test', refresh: '', expires: null }, NOW);
+    const res = await h.post(
+      '/api/call',
+      { connector: 'slack', action: 'post_message', args: { channel: '#ops', text: 'Deploy done' } },
+      { auth: await appAuth(['write']), env: ENV_ON },
+    );
+    expect(res.status).toBe(202);
+    const { pending } = await res.json();
+    expect(typeof pending.summary).toBe('string');
+    expect(pending.summary).toContain('#ops');
+    expect(pending.summary).toContain('Deploy done');
+  });
+
   test('a read with no Slack grant is refused as not connected, with no upstream call', async () => {
     const calls = [];
     const h = harness({
@@ -276,10 +297,17 @@ describe('post_message is refused at call time, before any pending row', () => {
 });
 
 describe('approvalSummary for post_message', () => {
-  test('names the channel and the text size for a good call, with no network', () => {
+  test('names the channel and shows the text for a good call, with no network', () => {
     const line = approvalSummary('post_message', { channel: '#Ops', text: 'Deploy done' });
     expect(line).toContain('#ops');
-    expect(line).toContain('11 UTF-16 code units');
+    expect(line).toContain('Deploy done');
+  });
+
+  test('a long text is clipped by code point and says how long it is; newlines become spaces', () => {
+    const line = approvalSummary('post_message', { channel: '#ops', text: 'a\nb' + '😀'.repeat(250) });
+    expect(line).not.toContain('\n');
+    expect(line).toContain('(253 characters)');
+    expect(line).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
   test('a channel id is named as it is', () => {
