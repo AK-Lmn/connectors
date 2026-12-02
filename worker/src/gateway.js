@@ -194,6 +194,17 @@ const refusedBody = (reason) => ({ status: 409, body: { error: reason } });
 // A guest may run only a read of a kind none connector (no sign-in, no vault, no platform key).
 const guestMayRun = (desc, cap) => desc.kind === 'none' && cap.access === 'read';
 
+// A readable line for the person who approves a write or spend: the capability's summary template with {name} filled from the args.
+// Args are the caller's own text, so each value is cut short; a missing value shows as "?". Null when the capability has no template.
+export function summaryOf(cap, input) {
+  if (typeof cap.summary !== 'string' || !cap.summary) return null;
+  const line = cap.summary.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, key) => {
+    const v = input[key];
+    return v === undefined || v === null || typeof v === 'object' ? '?' : String(v).slice(0, 80);
+  });
+  return line.slice(0, 300);
+}
+
 // The one path for every action, used by /api/call and by the MCP "call" tool.
 // claims: {login, app, scopes}. Returns {status, body}.
 export async function runCall(ctx, claims, connector, action, args) {
@@ -229,7 +240,7 @@ export async function runCall(ctx, claims, connector, action, args) {
   // write / spend: a pending row; a person approves it once. The adapter's summary (what the person is approving) is stored with it.
   let summary;
   try {
-    summary = summaryOf(connector, action, input);
+    summary = adapterSummaryOf(connector, action, input) ?? summaryOf(cap, input);
   } catch (err) {
     if (err && err.status === 400) return { status: 400, body: { error: 'args', message: String(err.message || '').slice(0, 200) } };
     throw err;
@@ -246,8 +257,8 @@ export async function runCall(ctx, claims, connector, action, args) {
   return { status: 202, body: { pending: { id, connector, action, args: input, summary } } };
 }
 
-// The adapter's approval line for a write or spend, or null. It may throw a 400 for bad args (see approvalSummary in the adapter).
-function summaryOf(connector, action, input) {
+// The adapter's approval line for a write or spend, or null (then the catalog's summary template is used). It may throw a 400 for bad args (see approvalSummary in the adapter).
+function adapterSummaryOf(connector, action, input) {
   const adapter = adapterOf(connector);
   if (!adapter || typeof adapter.approvalSummary !== 'function') return null;
   const line = adapter.approvalSummary(action, input);
