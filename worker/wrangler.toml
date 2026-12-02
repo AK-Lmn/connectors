@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 #                one HMAC secret per app, used to verify fa1 app tokens.
 #   FLEET_SERVICE_SECRET  equal to fleet's CHAT_SERVICE_SECRET (ADR 0110). Used by the fleet_pods cron.
 #
-# Variables for the hourly cron (src/fleet-cleanup.js). Off by default; set FLEET_CLEANUP_ENABLED = "1" to stop due fleet computers.
+# Variables for the hourly cron (src/fleet-cleanup.js). Off by default. With "1" the cron only holds due rows and never stops a pod (ADR 0005).
 
 [vars]
 PUBLIC_ORIGIN = "https://connectors.flisk.si"
@@ -27,6 +27,6 @@ database_id = "50c2766b-df65-4cb8-b6c6-8f9c8957b0b9"
 pattern = "connectors.flisk.si"
 custom_domain = true
 
-# The hourly fleet cleanup (ADR 0110, step 2): calls scheduled() in src/index.js. Does nothing unless FLEET_CLEANUP_ENABLED is "1".
+# The hourly fleet check (ADR 0110, step 2): calls scheduled() in src/index.js. Does nothing unless FLEET_CLEANUP_ENABLED is "1", and then holds rows without any provider call (ADR 0005).
 [triggers]
 crons = ["0 * * * *"]

@@ -68,7 +68,7 @@ Set in the Worker's environment, not in code. `wrangler.toml` `[vars]` holds onl
 | Name | Kind | Value | Effect |
 | --- | --- | --- | --- |
 | `PUBLIC_ORIGIN` | var (in `wrangler.toml`) | `https://connectors.flisk.si` | Declared in `wrangler.toml`. No file in `src/` reads it. |
-| `FLEET_CLEANUP_ENABLED` | var (not in `wrangler.toml`) | exactly `1` | Turns on the hourly fleet cleanup. Any other value, or unset, makes the cron a no-op. ADR 0110, step 2. |
+| `FLEET_CLEANUP_ENABLED` | var (not in `wrangler.toml`) | exactly `1` | Turns on the hourly fleet check. It only holds due rows and never calls fleet (ADR 0005). Any other value, or unset, makes the cron a no-op. ADR 0110, step 2. |
 | `FLEET_URL` | var, optional | an `https://` URL | Overrides fleet's base URL for staging. Any other value falls back to `https://fleet.flisk.si`. |
 | `FLEET_SERVICE_SECRET` | secret | (never shown) | Bearer for fleet; see Secrets. |
 | `GITHUB_APP_ENABLED` | var | exactly `1` | Turns on `POST /webhooks/github-app`. Unset: 404. |
@@ -82,10 +82,10 @@ Rate-limit variables (`MAPS_RATE_PER_IP_PER_MIN` and the others) land with PR #4
 `scheduled()` in `src/index.js` runs hourly (`crons = ["0 * * * *"]` in `wrangler.toml`). It calls `cleanFleetPods` in
 `src/fleet-cleanup.js` only when `FLEET_CLEANUP_ENABLED` is exactly `1`. Then:
 
-- It reads at most 25 due rows of `fleet_pods` (`until` before now, oldest first).
-- For each row it calls fleet directly as the row's owner: `x-on-behalf-of` is the row's login, and the bearer is `FLEET_SERVICE_SECRET`. No gateway, no pending.
-- A row is deleted when fleet answers 200, 404 or 410. Any other answer, or a network failure, keeps the row for the next run.
-- If `FLEET_SERVICE_SECRET` or the `DB` binding is missing, the run calls nothing and keeps every row.
+- It counts at most 25 due rows of `fleet_pods` (`until` before now, oldest first) and holds them.
+- It never calls fleet. ADR 0005 says only the user's approval can cause a provider write, and a scheduled run cannot write or spend, so no `DELETE /v1/pods/{id}` is sent from the cron. No row is deleted.
+- Holding is the only behaviour until an ADR amendment (or a pending-based mechanism) says how a stop may run unattended. Setting `FLEET_CLEANUP_ENABLED` to `1` does not stop any pod.
+- If `FLEET_SERVICE_SECRET` or the `DB` binding is missing, the run counts nothing.
 
 ## Commerce publish stubs (ADR 0106)
 
