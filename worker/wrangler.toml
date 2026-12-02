@@ -6,6 +6,9 @@ compatibility_date = "2026-11-01"
 #   VAULT_KEY    master key for the grant vault (HKDF input). Missing -> 503.
 #   APP_SECRETS  JSON object {"chat":"...","account":"...","build":"...","code":"..."}
 #                one HMAC secret per app, used to verify fa1 app tokens.
+#   FLEET_SERVICE_SECRET  equal to fleet's CHAT_SERVICE_SECRET (ADR 0110). Used by the fleet_pods cron.
+#
+# Variables for the hourly cron (src/fleet-cleanup.js). Off by default; set FLEET_CLEANUP_ENABLED = "1" to stop due fleet computers.
 
 [vars]
 PUBLIC_ORIGIN = "https://connectors.flisk.si"
@@ -23,3 +26,7 @@ database_id = "50c2766b-df65-4cb8-b6c6-8f9c8957b0b9"
 [[routes]]
 pattern = "connectors.flisk.si"
 custom_domain = true
+
+# The hourly fleet cleanup (ADR 0110, step 2): calls scheduled() in src/index.js. Does nothing unless FLEET_CLEANUP_ENABLED is "1".
+[triggers]
+crons = ["0 * * * *"]

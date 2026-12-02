@@ -1,0 +1,54 @@
+// The hourly cleanup of fleet computers (ADR 0110, migration step 2). Every due row of fleet_pods is stopped on fleet by a
+// direct call from this Worker, as the owner of the row: no gateway, no pending path, since a cron run is not a model action.
+// The route and the header names come from the fleet-computers adapter; the base URL and the secret are the adapter's too.
+// A row is deleted when fleet answers 200, 404 or 410 (already gone counts as stopped). Any other answer, or a failed call,
+// keeps the row for the next run. Nothing is logged, and the secret is never returned.
+import { ROUTES } from './adapters/fleet-computers.js';
+
+const DEFAULT_URL = 'https://fleet.flisk.si'; // the adapter's default; FLEET_URL is an https override there
+const DUE_PER_RUN = 25;
+const DONE = new Set([200, 404, 410]);
+
+// Same rule as the adapter's base(): an https FLEET_URL override, else fleet.flisk.si.
+function fleetBase(env) {
+  const v = env && typeof env.FLEET_URL === 'string' ? env.FLEET_URL : '';
+  return /^https:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, '') : DEFAULT_URL;
+}
+
+// One pod_stop as the row's owner. Returns the HTTP status; a network failure throws and the caller keeps the row.
+async function stopPod(env, fetchImpl, row) {
+  const [method, path] = ROUTES.pod_stop;
+  const res = await fetchImpl(`${fleetBase(env)}${path.replace('{id}', () => encodeURIComponent(row.id))}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${env.FLEET_SERVICE_SECRET}`,
+      'x-on-behalf-of': row.login,
+      accept: 'application/json',
+      'user-agent': 'flisk-connectors',
+    },
+    redirect: 'manual',
+  });
+  return res.status;
+}
+
+// Stops the due rows (until before now, oldest first, at most DUE_PER_RUN per run). Returns how many were due and stopped.
+export async function cleanFleetPods(env, fetchImpl = fetch, now = new Date().toISOString()) {
+  if (!env || !env.DB || !env.FLEET_SERVICE_SECRET) return { due: 0, stopped: 0 };
+  const { results = [] } = await env.DB.prepare('SELECT id, login FROM fleet_pods WHERE until < ? ORDER BY until LIMIT ?')
+    .bind(now, DUE_PER_RUN)
+    .all();
+  let stopped = 0;
+  for (const row of results) {
+    let status = 0;
+    try {
+      status = await stopPod(env, fetchImpl, row);
+    } catch {
+      status = 0; // a network failure keeps the row
+    }
+    if (DONE.has(status)) {
+      await env.DB.prepare('DELETE FROM fleet_pods WHERE id = ?').bind(row.id).run();
+      stopped++;
+    }
+  }
+  return { due: results.length, stopped };
+}
