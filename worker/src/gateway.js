@@ -13,7 +13,7 @@ import { ConnectionError, readToken } from './oauth.js';
 import { runTool, toolFailure, withDeadline } from './upstream.js';
 import { listConnections } from './connections.js';
 import { publicCapabilities } from './catalog.js';
-import { json, NO_STORE, SIGN_IN, readCappedText, readJsonBody } from './http.js';
+import { json, MAX_REQUEST_BYTES, NO_STORE, SIGN_IN, readCappedText, readJsonBody } from './http.js';
 import { loadGrant, markNeedsReconnect, vaultKey } from './vault.js';
 import { ADAPTERS } from './adapters.generated.js';
 import { createLimiter, parseLimit } from './rate-limit.js';
