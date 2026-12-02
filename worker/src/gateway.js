@@ -29,11 +29,16 @@ export const HTTP_URL_LIMIT = 8192;
 // The generic GET transport gives the upstream this long to answer; past it the caller gets a 504, never a hang.
 const HTTP_TIMEOUT_MS = 10000;
 
-// Keyless public connectors (ADR 0107): their calls are rate limited per client IP and per app. Value: the env prefix
+// Keyless public connectors (ADR 0107, ADR 0109): their calls are rate limited per client IP and per app. Value: the env prefix
 // of the limits, e.g. MAPS_RATE_PER_IP_PER_MIN and MAPS_RATE_PER_APP_PER_MIN. A non-numeric or <= 0 value uses the default.
 // thor-storefront is anonymous too (ADR 0106): each read is a call to Thor's public API, so a guest is limited like maps.
-export const RATE_LIMITED = Object.freeze({ maps: 'MAPS', ranker: 'RANKER', 'thor-storefront': 'THOR_STOREFRONT' });
+export const RATE_LIMITED = Object.freeze({ maps: 'MAPS', ranker: 'RANKER', weather: 'WEATHER', 'thor-storefront': 'THOR_STOREFRONT' });
 export const RATE_DEFAULTS = Object.freeze({ perIpPerMin: 30, perAppPerMin: 120 });
+// Per-connector defaults where the shared default is too small. Chat sends all its weather calls from one egress IP and
+// as one app, so these are sized for chat's whole traffic (a product value: adjust with WEATHER_RATE_PER_*_PER_MIN).
+export const RATE_DEFAULTS_BY_CONNECTOR = Object.freeze({ weather: Object.freeze({ perIpPerMin: 300, perAppPerMin: 600 }) });
+// The most messages one /mcp JSON-RPC batch may carry. A longer batch is refused 400 before any message runs.
+export const MCP_BATCH_MAX = 50;
 // One limiter per isolate. The counts are not shared between isolates, and not stored anywhere else.
 const limiter = createLimiter();
 
@@ -477,8 +482,9 @@ function rateLimitFor(ctx, claims, connector) {
   if (!Object.hasOwn(RATE_LIMITED, connector)) return null;
   const prefix = RATE_LIMITED[connector];
   const env = ctx.env || {};
-  const perIp = parseLimit(env[`${prefix}_RATE_PER_IP_PER_MIN`], RATE_DEFAULTS.perIpPerMin);
-  const perApp = parseLimit(env[`${prefix}_RATE_PER_APP_PER_MIN`], RATE_DEFAULTS.perAppPerMin);
+  const defaults = Object.hasOwn(RATE_DEFAULTS_BY_CONNECTOR, connector) ? RATE_DEFAULTS_BY_CONNECTOR[connector] : RATE_DEFAULTS;
+  const perIp = parseLimit(env[`${prefix}_RATE_PER_IP_PER_MIN`], defaults.perIpPerMin);
+  const perApp = parseLimit(env[`${prefix}_RATE_PER_APP_PER_MIN`], defaults.perAppPerMin);
   const lim = (ctx.deps && ctx.deps.rateLimiter) || limiter;
   const over = (v) => ({ status: 429, body: { error: 'rate limited' }, headers: { 'retry-after': String(v.retryAfterSeconds) } });
   const byIp = lim.check(`ip:${ctx.ip || 'unknown'}:${connector}`, perIp);
@@ -760,6 +766,8 @@ export async function handleMcp(req, ctx, claims) {
   const batch = Array.isArray(body);
   // JSON-RPC 2.0: an empty batch is an Invalid Request and gets one error response.
   if (batch && body.length === 0) return json(200, rpcError(null, -32600, 'invalid request'));
+  // A batch is bounded: each tools/call can fan out upstream calls, so one request may not carry an unbounded number.
+  if (batch && body.length > MCP_BATCH_MAX) return json(400, rpcError(null, -32600, `batch larger than ${MCP_BATCH_MAX} messages`));
   const replies = [];
   for (const msg of batch ? body : [body]) {
     const reply = await oneMessage(ctx, claims, msg);
