@@ -44,20 +44,20 @@ Order is set by what other apps need first, then the rest.
 
 ## Status of each migration
 
-Status as of the `flisk-sh/connectors` main branch (80fcca5). *Merged* means on main; PR numbers are in `flisk-sh/connectors`. Nothing here is deployed by this repo, and the end state test above has not been run yet.
+Status as of the `flisk-sh/connectors` main branch (caa71ac), read from origin/main. *Merged* means on main; PR numbers are in `flisk-sh/connectors`. Nothing here is deployed by this repo, and the end state test above has not been run yet.
 
 | ADR | Connector(s) | Status | Still open |
 |---|---|---|---|
-| 0106 | `commerce`, `thor-storefront` | Merged (PR #22). Thor storefront is live; commerce adapter built | Login `connect=commerce-storefront` not built; shop-owner publish approval not wired |
-| 0102 | `github`, `github-app` | `github` live through login (read only). `github-app` adapter merged (PR #18) | Register the GitHub App |
+| 0106 | `commerce`, `thor-storefront` | Merged (PR #22). Thor storefront is live. Commerce adapter and login-brokered connect routes merged (PR #33: `POST /connect/commerce/start` and `/done`) | Login must accept `connect=commerce-storefront`, the return URL and the grant field (login side, not in this repo); shop-owner publish approval not wired |
+| 0102 | `github`, `github-app` | `github` live through login (read only). `github-app` adapter merged (PR #18). Webhook receiver `POST /webhooks/github-app` merged (PR #36), off unless `GITHUB_APP_ENABLED=1` | Register the GitHub App; review model call, review prompt, `auto_repos` store and Fleet run; posting a review from a webhook waits for the approval ruling in 0102 |
 | 0101 | `linear` | Merged (PR #17). Adapter built | Provider app not registered for the connectors redirect; chat still runs its own Linear OAuth |
 | 0108 | `web-search` | Merged (PR #21) | Switch chat to the gateway |
-| 0109 | `weather` | Merged. Live | None listed |
-| 0107 | `maps` | Merged (PR #19). Live | Service binding to flisk-maps not wired |
-| 0103 | `google-drive` | Merged (PR #20). Adapter built, provider app not registered yet | Register the Google app; Drive scope may need verification; off until `GDRIVE_ENABLED` |
+| 0109 | `weather` | Merged. Live. Forecast phrase fix merged (PR #30) | None listed |
+| 0107 | `maps` | Merged (PR #19). Live. `MAPS` service binding to `flisk-maps` wired (PR #37) | Deploy; gateway rate limit |
+| 0103 | `google-drive` | Merged (PR #20). Client parser merged (PR #32). Adapter built, provider app not registered | Register the Google app; Drive scope may need verification; off until `GDRIVE_ENABLED` |
 | 0104 | `notion` | Adapter merged (PR #26) | Register the Notion OAuth app |
 | 0105 | `slack` | Adapter merged (PR #25) | Register the Slack OAuth app |
-| 0110 | `fleet-computers` | Adapter merged (PR #27) | `pod_create` approval model is open in 0110 |
-| 0111 | `voice`, `ocr`, `citable`, `studio` | Merged (PR #24). Live, except photo OCR, which stays in chat (needs the AI binding) | `alexa` and `grow` not ported |
-| 0112 | widgets and command parsers (`web`, `search`, `flisk-services`) | Not ported | Parsers and widget adapter still in chat |
-| 0113 | `ranker` (not in the ADR 0100 order) | Merged (PR #23). Live; ADR 0113 is Proposed | Keyless JSON lookup by name is not built yet |
+| 0110 | `fleet-computers` | Adapter merged (PR #27). Approval line and `pending.summary` (migration `0002`) merged (PR #34). The `pod_create` approval model is decided in 0110 | Migration steps 2 to 8 in chat and fleet; the cleanup cron (step 2) must call fleet directly; owner questions in 0110 (`browserpod.js`, whether fleet accepts a second caller) |
+| 0111 | `voice`, `ocr`, `citable`, `studio` | Merged (PR #24). Live, except photo OCR, which stays in chat (needs the AI binding). `alexa` and `grow` decided in PR #35: `grow` skipped as chat UI | `alexa` port deferred (ADR 0111 leftovers) |
+| 0112 | widgets and command parsers (`weather`, `maps`, `citable`, `web-search`, `flisk-services`) | Client parsers and widget checks merged (PR #32): google-drive, lookup, widget input checks. `flisk-services` and the widget adapter not ported | Chat copies still in use (steps 2 to 8); `flisk-services` stays in chat until the pod binding is approved (step 6); widget card renderers stay in chat |
+| 0113 | `ranker` (not in the ADR 0100 order) | Merged (PR #23). Live; ADR 0113 is Proposed | Keyless JSON lookup by name (`GET /api/lookup?q=`) is not built in `flisk-sh/ranker` yet |

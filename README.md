@@ -7,15 +7,15 @@ calls a service or enforces approval.
 
 | Connector | Kind | Auth | Actions | Status |
 | --- | --- | --- | --- | --- |
-| [fleet](connectors/fleet.json) | platform | fleet API key | 6 | adapter built (PR #27 merged as `fleet-computers`, ADR 0110) |
+| [fleet-computers](connectors/fleet-computers.json) | platform | fleet API key | 6 | adapter built (PR #27 merged as `fleet-computers`, ADR 0110); approval line and `pending.summary` merged (PR #34) |
 | [host](connectors/host.json) | platform | host API key | 5 | catalog only (not in the ADR 0100 order) |
 | [github](connectors/github.json) | oauth | login.flisk.si, `connect=github-read` | 9 (read only) | live through login |
-| github-app | platform | GitHub App id and key (platform env) | writes only | adapter built (PR #18 merged), GitHub App not registered |
+| github-app | platform | GitHub App id and key (platform env) | writes only | adapter built (PR #18 merged); webhook receiver behind `GITHUB_APP_ENABLED` (PR #36); GitHub App not registered |
 | [thor](connectors/thor.json) | oauth | login.flisk.si, `connect=thor` (Thor OAuth, PKCE) | 4 (Admin reads via Thor MCP; no write) | live through login |
-| [commerce](connectors/commerce.json) | user-key | login.flisk.si, `connect=commerce-storefront` | 5 (Thor prices and hosted checkout; no pay or order action) | adapter built; login `connect=commerce-storefront` not built yet |
+| [commerce](connectors/commerce.json) | user-key | login.flisk.si, `connect=commerce-storefront` | 5 (Thor prices and hosted checkout; no pay or order action) | adapter and login-brokered connect routes built (PR #22, #33); login side (`connect=commerce-storefront`) not in this repo |
 | [thor-storefront](connectors/thor-storefront.json) | none | none (Thor public Storefront, anonymous) | 4 | live |
 | [linear](connectors/linear.json) | oauth | Linear OAuth (moving to connectors.flisk.si) | 5 | adapter built, provider app not registered (connectors redirect not added to the Linear OAuth app) |
-| [google-drive](connectors/google-drive.json) | oauth | Google OAuth | 3 | adapter built, provider app not registered yet (off until `GDRIVE_ENABLED`) |
+| [google-drive](connectors/google-drive.json) | oauth | Google OAuth | 3 | adapter built, client parser merged (PR #32), provider app not registered yet (off until `GDRIVE_ENABLED`) |
 | notion | oauth | Notion OAuth | | adapter built (PR #26 merged), provider app not registered |
 | slack | oauth | Slack OAuth | | adapter built (PR #25 merged), provider app not registered |
 | web-search | none | none | | live (PR #21 merged) |
@@ -27,8 +27,8 @@ calls a service or enforces approval.
 | [ocr](connectors/ocr.json) | none | none | 1 | live (ADR 0111); photo OCR still in chat |
 | [voice](connectors/voice.json) | platform | none (public Edge token in the adapter) | 1 | live (ADR 0111) |
 | [studio](connectors/studio.json) | none | none | 2 | live (ADR 0111) |
-| alexa, grow | | | | not ported (ADR 0111) |
-| web, search, flisk-services, widget and command parsers | | | | not ported (ADR 0112) |
+| alexa, grow | | | | alexa: port deferred; grow: not a connector, stays chat UI (ADR 0111, PR #35) |
+| web, search, flisk-services, widget and command parsers | | | | client parsers and widget checks merged (PR #32, ADR 0112); `flisk-services` and the widget adapter not ported |
 
 **Status key.** *live*: merged to main and needs no provider app or login grant that is missing. *adapter built, provider app not registered*: the code is in place, but the provider's OAuth app or the login connect does not exist yet, so nothing can connect. *adapter built, PR open*: on a branch or open PR, not on main. *not ported*: still in chat, or not started. Nothing in this table is deployed by this repo.
 
@@ -49,7 +49,7 @@ The design is recorded in the ADRs:
 - [0007](docs/adr/0007-vault-and-refresh.md) vault schema, key per user and connector, refresh, revoke on sign-out
 - [0008](docs/adr/0008-embed-widget.md) embed widget: no cookies in the frame, token by postMessage
 
-Not yet: ads, which has no API to describe. Also not yet: the commerce connect in `login` (see below). See [docs/plan.md](docs/plan.md).
+Not yet: ads, which has no API to describe. Also not yet: the login side of the commerce connect (see below). See [docs/plan.md](docs/plan.md).
 
 ## Where connections live
 
@@ -60,7 +60,7 @@ Two repos, no third place:
 
 Provider keys that are not a user's own sign-in stay in fleet's and host's vaults.
 
-Commerce (Thor) is described only. `flisk-sh/login` has no `connect=commerce-storefront` and no `/commerce/` allow-list proxy, and `src/grant.js` there is GitHub-specific. Per Thor's docs, a public Storefront project needs no token (anonymous requests are allowed) and a protected one needs `X-Thor-Storefront-Token`, which is secret. So a public store connects with ids only; how a merchant hands over a protected store's token (a login-hosted form, or a Thor OAuth flow if one exists) is undecided. Nobody is asked for a token in chat; until login can supply the grant a shop stays in preview. The Storefront schema exposes only categories, so the connector treats categories as collections (real collections need the Admin key, which has no vault home). No cart read or line update/remove operation was found in the thor-bff operations we looked at, so only create and add line are described. Unverified: the file has not been checked against Thor's public schema, no live store was contacted, and the REST paths `GET /categories` and `GET /cart/{id}/checkout-url` are guesses (it is open whether `checkoutUrl` comes back from CartCreate and CartAddLine instead, and whether these are login proxy routes rather than Thor routes). `commerce.json`, chat's future `capabilities/commerce.json` and login's `/commerce/` allow list must change together.
+Commerce (Thor) has an adapter and login-brokered connect routes on this side (`POST /connect/commerce/start` and `/done`, PR #33, ADR 0106). The login side (`connect=commerce-storefront`, the return URL and the grant field) is not in this repo and is not verified here. Per Thor's docs, a public Storefront project needs no token (anonymous requests are allowed) and a protected one needs `X-Thor-Storefront-Token`, which is secret. So a public store connects with ids only; how a merchant hands over a protected store's token (a login-hosted form, or a Thor OAuth flow if one exists) is undecided. Nobody is asked for a token in chat; until login can supply the grant a shop stays in preview. The Storefront schema exposes only categories, so the connector treats categories as collections (real collections need the Admin key, which has no vault home). No cart read or line update/remove operation was found in the thor-bff operations we looked at, so only create and add line are described. Unverified: the file has not been checked against Thor's public schema, no live store was contacted, and the REST paths `GET /categories` and `GET /cart/{id}/checkout-url` are guesses (it is open whether `checkoutUrl` comes back from CartCreate and CartAddLine instead, and whether these are login proxy routes rather than Thor routes). `commerce.json`, chat's future `capabilities/commerce.json` and login's `/commerce/` allow list must change together.
 
 GitHub (read only) is built: see [flisk-sh/login](https://github.com/flisk-sh/login). Linear still runs inside `flisk-sh/chat` (its own OAuth app and `linear_tokens` table) and is the next one to move into `login`.
 
