@@ -22,6 +22,7 @@ export const PENDING_TTL_SECONDS = 600;
 const MUTATION = /\b(mutation|subscription)\b/i;
 const ACCESS_SCOPES = { read: 'read', write: 'write', spend: 'spend' };
 const HTTP_GET = /^GET (https:\/\/\S+)$/;
+// The most upstream body bytes the generic GET transport reads. A larger body is refused with a 502, never truncated.
 const HTTP_RESULT_LIMIT = 200_000;
 // The generic GET transport gives the upstream this long to answer; past it the caller gets a 504, never a hang.
 const HTTP_TIMEOUT_MS = 10000;
@@ -228,6 +229,38 @@ export function withDefaults(cap, input) {
   return out;
 }
 
+// Reads an upstream body up to HTTP_RESULT_LIMIT bytes and returns its text, or null when it is larger. A declared
+// content-length over the cap is refused before any byte is read, and a streamed body is cancelled as soon as it passes
+// the cap, so a large upstream answer is never buffered whole.
+async function readCappedText(r) {
+  const declared = r.headers && r.headers.get ? Number(r.headers.get('content-length')) : NaN;
+  if (Number.isFinite(declared) && declared > HTTP_RESULT_LIMIT) return null;
+  if (!r.body) {
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    return bytes.byteLength > HTTP_RESULT_LIMIT ? null : new TextDecoder().decode(bytes);
+  }
+  const reader = r.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > HTTP_RESULT_LIMIT) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 // Upstream statuses that are the caller's own input error, passed to the caller unchanged by the generic GET transport.
 const PASS_THROUGH_STATUS = new Set([400, 404, 422]);
 
@@ -267,11 +300,14 @@ async function runHttp(ctx, desc, cap, input) {
   }
   let text;
   try {
-    text = (await r.text()).slice(0, HTTP_RESULT_LIMIT);
+    text = await readCappedText(r);
   } catch {
     // The body stream failed mid-read (a reset, a timeout): an upstream problem, answered as a 502 and never a thrown error.
     return { status: 502, body: { error: 'upstream', message: 'upstream body unreadable' } };
   }
+  // A body over the cap is an upstream problem for the caller to see, not a truncated answer: only a complete body that is not
+  // JSON is returned as {text}.
+  if (text === null) return { status: 502, body: { error: 'upstream', message: 'upstream body too large' } };
   let data;
   try {
     data = JSON.parse(text);
