@@ -483,13 +483,39 @@ export const isPrivateHost = (raw) => {
   return isPrivateIPv4(host);
 };
 
+// The IPv4 address an IPv6 literal carries, or null. Covers the hex forms of IPv4-mapped (::ffff:7f00:1, ::ffff:0:7f00:1),
+// IPv4-compatible (::7f00:1), NAT64 (64:ff9b::/96) and 6to4 (2002::/16) addresses, which route to the IPv4 inside them.
+// Expanded to eight groups first, so every spelling of the same address is read the same way.
+const embeddedIPv4 = (a) => {
+  const halves = a.split('::');
+  if (halves.length > 2) return null;
+  const groupsOf = (s) => (s === '' ? [] : s.split(':'));
+  const head = groupsOf(halves[0]);
+  const tail = halves.length === 2 ? groupsOf(halves[1]) : [];
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 1 ? head.length !== 8 : fill < 1) return null;
+  const groups = halves.length === 2 ? [...head, ...Array(fill).fill('0'), ...tail] : head;
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null;
+  const n = groups.map((g) => parseInt(g, 16));
+  const zeros = (from, to) => n.slice(from, to).every((x) => x === 0);
+  const v4 = (hi, lo) => [n[hi] >> 8, n[hi] & 255, n[lo] >> 8, n[lo] & 255].join('.');
+  if (zeros(0, 5) && n[5] === 0xffff) return v4(6, 7);
+  if (zeros(0, 4) && n[4] === 0xffff && n[5] === 0) return v4(6, 7);
+  if (zeros(0, 6)) return v4(6, 7);
+  if (n[0] === 0x64 && n[1] === 0xff9b && zeros(2, 6)) return v4(6, 7);
+  if (n[0] === 0x2002) return v4(1, 2);
+  return null;
+};
+
 // An address a name resolved to. Anything that is not a plain IPv4 or IPv6 address is refused.
 export const isPrivateAddress = (ip) => {
   const a = String(ip ?? '').trim().toLowerCase();
   if (a.includes(':')) {
     const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a);
     if (mapped) return isPrivateIPv4(mapped[1]);
-    return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a) || !/^[0-9a-f:]+$/.test(a);
+    const embedded = embeddedIPv4(a);
+    if (embedded !== null) return isPrivateIPv4(embedded);
+    return a === '::' || a === '::1' || /^f[cdf]/.test(a) || /^fe[89ab]/.test(a) || !/^[0-9a-f:]+$/.test(a);
   }
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(a) ? isPrivateIPv4(a) : true;
 };
