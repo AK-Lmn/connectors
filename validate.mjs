@@ -11,7 +11,17 @@ export const KINDS = ['oauth', 'user-key', 'platform', 'none'];
 // A GraphQL read must name its operation, and the name must not look like a mutation.
 export const MUTATION_NAME = /^(Cart|Create|Add|Update|Remove|Delete|Set|Checkout|Pay|Order|Place|Submit)/i;
 
-export function problems(file, m) {
+// Service names that have an adapter (worker/src/adapters/<name>.js). An adapter runs its connector's reads.
+const ADAPTER_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'worker', 'src', 'adapters');
+export function adapterServices() {
+  try {
+    return readdirSync(ADAPTER_DIR).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -'.js'.length));
+  } catch {
+    return [];
+  }
+}
+
+export function problems(file, m, adapters = adapterServices()) {
   const out = [];
   if (`${m.service}.json` !== file) out.push('service must match the file name');
   if (!/^https:\/\//.test(m.origin || '')) out.push('origin must be an https address');
@@ -38,6 +48,10 @@ export function problems(file, m) {
     if (!/^(GET|POST|PUT|PATCH|DELETE) (\/|https:\/\/)/.test(c.http || '')) out.push(`${c.id}: http must be a method and a path, or GET and an absolute https URL`);
     // An absolute URL is the generic GET transport (kind none, a read, no mcpTool): only GET, only read, only kind none.
     if (/^[A-Z]+ https:\/\//.test(c.http || '') && (!/^GET https:\/\//.test(c.http) || c.access !== 'read' || m.kind !== 'none' || c.mcpTool !== undefined)) out.push(`${c.id}: an absolute https http must be a GET read on a kind none connector with no mcpTool`);
+    // Without an adapter, a kind none GET read runs only through the generic GET transport, which needs an absolute https URL.
+    // A relative GET path there would answer 501 "not wired yet" at runtime.
+    if (m.kind === 'none' && c.access === 'read' && !c.mcpTool && !adapters.includes(m.service) && /^GET \//.test(c.http || '')) out.push(`${c.id}: a kind none read with no adapter must be GET an absolute https URL (the generic GET transport); a relative path answers 501`);
+    if (c.defaults !== undefined && (!c.defaults || typeof c.defaults !== 'object' || Array.isArray(c.defaults) || Object.values(c.defaults).some((v) => typeof v !== 'string'))) out.push(`${c.id}: defaults must be an object of string values`);
     if (!ACCESS.includes(c.access)) out.push(`${c.id}: access must be read, write or spend`);
     if (c.access === 'read' && !/^GET /.test(c.http || '') && !(c.graphql === true && /^POST /.test(c.http || '')) && !(c.postRead === true && /^POST \//.test(c.http || ''))) out.push(`${c.id}: a read action must use GET (a GraphQL read may POST when it says graphql: true; a provider search that is a POST says postRead: true and has an adapter)`);
     if (c.postRead !== undefined && (c.postRead !== true || c.access !== 'read' || m.kind !== 'oauth' || !/^POST \//.test(c.http || ''))) out.push(`${c.id}: postRead is only true on a read POST path of a kind oauth connector`);

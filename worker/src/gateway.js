@@ -166,7 +166,8 @@ export function fillUrl(template, args) {
 // The generic GET transport: kind none, a read, the catalog's own URL. Redirects are refused.
 async function runHttp(ctx, desc, cap, input) {
   const template = httpUrlOf(cap);
-  const filled = fillUrl(template, input);
+  // The catalog's defaults fill a parameter the caller left out (for example search's period), caller values win.
+  const filled = fillUrl(template, { ...(cap.defaults || {}), ...input });
   if (filled.missing) return { status: 400, body: { error: 'args', message: `missing ${filled.missing}` } };
   let r;
   try {

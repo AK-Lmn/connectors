@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { problems } from './validate.mjs';
 
-const good = { service: 'x', kind: 'none', origin: 'https://x.flisk.si', auth: 'none', capabilities: [{ id: 'a', title: 'A', does: 'Reads.', access: 'read', http: 'GET /a' }] };
+const good = { service: 'x', kind: 'none', origin: 'https://x.flisk.si', auth: 'none', capabilities: [{ id: 'a', title: 'A', does: 'Reads.', access: 'read', http: 'GET https://x.flisk.si/a' }] };
 const withAction = (change) => ({ ...good, capabilities: [{ ...good.capabilities[0], ...change }] });
 const readOp = { operation: 'Things' };
 
 test('a good file has no problems', () => assert.deepEqual(problems('x.json', good), []));
-test('an action without access is refused', () => assert.equal(problems('x.json', withAction({ access: undefined })).length, 1));
+test('an action without access is refused', () => assert.ok(problems('x.json', withAction({ access: undefined })).some((p) => /access must be/.test(p))));
 test('a read action that changes things is refused', () => assert.equal(problems('x.json', withAction({ http: 'DELETE /a' })).length, 1));
 test('an unknown auth is refused', () => assert.equal(problems('x.json', { ...good, auth: 'magic' }).length, 1));
 test('a wrong file name is refused', () => assert.equal(problems('y.json', good).length, 1));
@@ -44,7 +44,7 @@ test('commerce refuses a price in an input', () => {
 test('a POST read needs graphql: true, a GET read does not', () => {
   assert.deepEqual(problems('x.json', withAction({ http: 'POST /storefront/graphql', graphql: true, input: readOp })), []);
   assert.equal(problems('x.json', withAction({ http: 'POST /storefront/graphql' })).length, 1);
-  assert.deepEqual(problems('x.json', withAction({ http: 'GET /categories' })), []);
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET https://x.flisk.si/categories' })), []);
 });
 
 // Login-run OAuth connectors (thor): the flow's addresses live here, never a secret, and every read names its MCP tool.
@@ -62,10 +62,12 @@ const oauthBlock = { authorize: 'https://p.example/authorize', token: 'https://p
 test('kind is required', () => assert.ok(problems('x.json', { ...good, kind: undefined }).some((p) => /kind is required/.test(p))));
 test('an unknown kind is refused', () => assert.ok(problems('x.json', kinded('magic')).some((p) => /kind is required/.test(p))));
 test('each of the four kinds is accepted', () => {
+  // Relative paths here: an absolute https GET is only for kind none, so the other kinds keep their relative paths.
+  const relative = { capabilities: [{ ...good.capabilities[0], http: 'GET /a' }] };
   assert.deepEqual(problems('x.json', kinded('none')), []);
-  assert.deepEqual(problems('x.json', kinded('user-key')), []);
-  assert.deepEqual(problems('x.json', kinded('platform', { auth: 'fleet-key' })), []);
-  assert.deepEqual(problems('x.json', kinded('oauth', { oauth: oauthBlock })), []);
+  assert.deepEqual(problems('x.json', kinded('user-key', relative)), []);
+  assert.deepEqual(problems('x.json', kinded('platform', { ...relative, auth: 'fleet-key' })), []);
+  assert.deepEqual(problems('x.json', kinded('oauth', { ...relative, oauth: oauthBlock })), []);
 });
 test('kind oauth without an oauth block is refused', () => assert.ok(problems('x.json', kinded('oauth')).some((p) => /needs an oauth block/.test(p))));
 test('platform and none must not have an oauth block', () => {
@@ -111,4 +113,23 @@ test('a product update without a summary is refused', () => {
 });
 test('a product publish that is not access write is refused', () => {
   assert.equal(problems('commerce.json', commerce({ id: 'product_publish', access: 'read', summary: 'Publish', http: 'POST /storefront/graphql', graphql: true, input: { operation: 'ProductGrid' } })).length, 1);
+});
+
+// A kind none read with no adapter runs only through the generic GET transport, so its http must be an absolute https URL.
+// A relative path (for example GET /api/x) answers 501 not wired yet at runtime, so it is refused here.
+test('a kind none read with a relative path and no adapter is refused', () => {
+  assert.equal(problems('x.json', withAction({ http: 'GET /api/x' }), []).length, 1);
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET https://x.flisk.si/api/x' }), []), []);
+});
+test('a kind none read with a relative path is allowed when the connector has an adapter', () => {
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET /api/x' }), ['x']), []);
+});
+test('ranker is valid, every read is an absolute https GET', async () => {
+  const ranker = JSON.parse(readFileSync(new URL('connectors/ranker.json', import.meta.url), 'utf8'));
+  assert.deepEqual(problems('ranker.json', ranker, []), []);
+  for (const c of ranker.capabilities) assert.match(c.http, /^GET https:\/\/ranker\.flisk\.si\//, c.id);
+});
+test('defaults must be an object of string values', () => {
+  assert.equal(problems('x.json', withAction({ http: 'GET https://x.flisk.si/a', defaults: { period: 1 } }), []).length, 1);
+  assert.deepEqual(problems('x.json', withAction({ http: 'GET https://x.flisk.si/a', defaults: { period: 'daily' } }), []), []);
 });

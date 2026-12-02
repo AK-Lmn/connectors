@@ -127,3 +127,55 @@ describe('the 501 when neither an adapter nor an mcpTool exists', () => {
     expect(res.status).toBe(501);
   });
 });
+
+describe('ranker through the gateway (keyless, generic GET transport)', () => {
+  const RANKER = 'https://ranker.flisk.si/api';
+  const rankerBody = { rank: 1, slug: 'x' };
+  test('trending runs now with the period from args and comes back wrapped as untrusted data', async () => {
+    const calls = [];
+    const h = harness({
+      catalog: createCatalog(CATALOG),
+      fetch: async (url) => (calls.push(String(url)), json(rankerBody)),
+    });
+    const res = await h.post('/api/call', { connector: 'ranker', action: 'trending', args: { period: 'weekly' } }, { auth: await appAuth(['read']) });
+    expect(res.status).toBe(200);
+    expect((await res.json()).result).toEqual({ untrusted: true, source: 'ranker', data: rankerBody });
+    expect(calls).toEqual([`${RANKER}/trending?period=weekly`]);
+  });
+
+  test('list_products runs now', async () => {
+    const calls = [];
+    const h = harness({ catalog: createCatalog(CATALOG), fetch: async (url) => (calls.push(String(url)), json([rankerBody])) });
+    const res = await h.post('/api/call', { connector: 'ranker', action: 'list_products', args: {} }, { auth: await appAuth(['read']) });
+    expect(res.status).toBe(200);
+    expect(calls).toEqual([`${RANKER}/repos`]);
+  });
+
+  test('search_products with only q fills the catalog default period', async () => {
+    const calls = [];
+    const h = harness({ catalog: createCatalog(CATALOG), fetch: async (url) => (calls.push(String(url)), json({ n: 1, total: 880 })) });
+    const res = await h.post('/api/call', { connector: 'ranker', action: 'search_products', args: { q: 'invoicing' } }, { auth: await appAuth(['read']) });
+    expect(res.status).toBe(200);
+    expect(calls).toEqual([`${RANKER}/search?q=invoicing&period=daily`]);
+  });
+
+  test('a caller period wins over the catalog default', async () => {
+    const calls = [];
+    const h = harness({ catalog: createCatalog(CATALOG), fetch: async (url) => (calls.push(String(url)), json({ n: 0, total: 880 })) });
+    await h.post('/api/call', { connector: 'ranker', action: 'search_products', args: { q: 'crm', period: 'monthly' } }, { auth: await appAuth(['read']) });
+    expect(calls).toEqual([`${RANKER}/search?q=crm&period=monthly`]);
+  });
+});
+
+describe('the shipped ranker catalog routes every read through the generic GET transport', () => {
+  // The real catalog, not a fixture: a relative http path here answers 501 not wired yet at runtime.
+  test('trending, list_products and search_products are all http, not none', () => {
+    const catalog = createCatalog(CATALOG);
+    const desc = catalog.get('ranker');
+    expect(desc).toBeTruthy();
+    for (const id of ['trending', 'list_products', 'search_products']) {
+      const cap = desc.capabilities.find((c) => c.id === id);
+      expect(transportOf(desc, cap), id).toBe('http');
+    }
+  });
+});
