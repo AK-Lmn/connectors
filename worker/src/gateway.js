@@ -24,6 +24,8 @@ const ACCESS_SCOPES = { read: 'read', write: 'write', spend: 'spend' };
 const HTTP_GET = /^GET (https:\/\/\S+)$/;
 // The most upstream body bytes the generic GET transport reads. A larger body is refused with a 502, never truncated.
 const HTTP_RESULT_LIMIT = 200_000;
+// The longest URL the generic GET transport sends. A longer one is the caller's oversized input, refused before any fetch.
+export const HTTP_URL_LIMIT = 8192;
 // The generic GET transport gives the upstream this long to answer; past it the caller gets a 504, never a hang.
 const HTTP_TIMEOUT_MS = 10000;
 
@@ -283,6 +285,7 @@ async function runHttp(ctx, desc, cap, input) {
   const filled = fillUrl(template, merged);
   if (filled.missing) return { status: 400, body: { error: 'args', message: `missing ${filled.missing}` } };
   if (filled.invalid) return { status: 400, body: { error: 'args', message: `${filled.invalid} is not valid text` } };
+  if (filled.url.length > HTTP_URL_LIMIT) return { status: 400, body: { error: 'args', message: `url is longer than ${HTTP_URL_LIMIT} characters` } };
   const bad = enumError(cap, merged);
   if (bad) return { status: 400, body: { error: 'args', message: bad } };
   const signal = AbortSignal.timeout(HTTP_TIMEOUT_MS);
