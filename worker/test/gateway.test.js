@@ -314,15 +314,14 @@ describe('refresh', () => {
     expect(tokens.expires_in).toBeNull();
   });
 
-  test('a token endpoint that never answers is abandoned, so the exchange fails fast (null), not forever', async () => {
+  test('a token endpoint that never answers is abandoned, so the exchange fails fast with a 504, not forever', async () => {
     // Honors the abort signal like fetch does; without a timeout on the token call this promise never settles.
     const fetchImpl = (_url, init) =>
       new Promise((_resolve, reject) => {
         init.signal?.addEventListener('abort', () => reject(init.signal.reason));
       });
     const started = Date.now();
-    const tokens = await exchangeCode(DESC, { fetchImpl, code: 'c', verifier: 'v' });
-    expect(tokens).toBeNull();
+    await expect(exchangeCode(DESC, { fetchImpl, code: 'c', verifier: 'v' })).rejects.toMatchObject({ status: 504 });
     expect(Date.now() - started).toBeLessThan(15000);
   }, 20000);
 
