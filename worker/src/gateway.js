@@ -9,7 +9,7 @@
 //   none     anything else: 501 not wired yet
 
 import { encodeUtf8, bytesToB64url } from './base64url.js';
-import { ConnectionError, accessToken } from './oauth.js';
+import { ConnectionError, readToken } from './oauth.js';
 import { runTool, toolFailure, withDeadline } from './upstream.js';
 import { listConnections } from './connections.js';
 import { publicCapabilities } from './catalog.js';
@@ -142,13 +142,14 @@ export function platformEnvOf(desc, env) {
   return out;
 }
 
-// The user's token for kind oauth (refreshed when due) or user-key (the stored key). Throws ConnectionError.
+// The user's token for kind oauth (refreshed when due) or user-key (the stored key), with the refresh_version it was
+// read at (null for user-key). Throws ConnectionError.
 async function userToken(ctx, desc, login, opts = {}) {
-  if (desc.kind === 'oauth') return accessToken(ctx, desc, login, opts);
+  if (desc.kind === 'oauth') return readToken(ctx, desc, login, opts);
   const loaded = await loadGrant(ctx.db, ctx.env, login, desc.name);
   if (!loaded || !loaded.grant) throw new ConnectionError('not_connected');
   if (loaded.row.status === 'needs_reconnect') throw new ConnectionError('needs_reconnect');
-  return loaded.grant.access;
+  return { access: loaded.grant.access, version: null };
 }
 
 // The refusal a call would get now for want of a connection, or null when it can run. Same checks as userToken, but it
@@ -163,14 +164,14 @@ async function connectionRefusal(ctx, desc, cap, login) {
 
 // Runs an upstream MCP read with the connector's token, refreshing once when upstream answers 401.
 async function readUpstream(ctx, desc, cap, login, args) {
-  let token = await accessToken(ctx, desc, login);
-  let out = await runTool(desc, ctx.deps.fetch, token, cap.mcpTool, args);
+  let held = await userToken(ctx, desc, login);
+  let out = await runTool(desc, ctx.deps.fetch, held.access, cap.mcpTool, args);
   if (out.status === 401) {
-    token = await accessToken(ctx, desc, login, { force: true });
-    out = await runTool(desc, ctx.deps.fetch, token, cap.mcpTool, args);
+    held = await userToken(ctx, desc, login, { rejected: held });
+    out = await runTool(desc, ctx.deps.fetch, held.access, cap.mcpTool, args);
   }
   if (out.status === 401) {
-    await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now());
+    await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now(), held.version);
     throw new ConnectionError('needs_reconnect');
   }
   return out;
@@ -178,11 +179,12 @@ async function readUpstream(ctx, desc, cap, login, args) {
 
 // Runs the adapter's checkWrite (when it has one) with the token the call would use. Resolves to null when the write can go ahead, or to the
 // response to send now: 400 for args Linear would refuse, 409 when the token is refused (the connection then needs a reconnect).
-async function checkWriteOf(ctx, desc, cap, login, input, { force = false } = {}) {
+async function checkWriteOf(ctx, desc, cap, login, input, { refused = null } = {}) {
   const adapter = adapterOf(desc.name);
   if (!adapter || typeof adapter.checkWrite !== 'function') return null;
   const needsToken = usesUserToken(desc) && cap.needsToken !== false;
-  const token = needsToken ? await userToken(ctx, desc, login, { force }) : null;
+  const held = needsToken ? await userToken(ctx, desc, login, refused ? { rejected: refused } : {}) : null;
+  const token = held ? held.access : null;
   try {
     await adapter.checkWrite({ action: cap.id, args: input, env: platformEnvOf(desc, ctx.env), fetch: ctx.deps.fetch, token, login, connector: desc.name });
     return null;
@@ -190,8 +192,8 @@ async function checkWriteOf(ctx, desc, cap, login, input, { force = false } = {}
     const status = err && typeof err.status === 'number' ? err.status : 0;
     const message = String((err && err.message) || '').slice(0, 200);
     if (status === 401 && token !== null) {
-      if (!force && desc.kind === 'oauth') return checkWriteOf(ctx, desc, cap, login, input, { force: true });
-      await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now());
+      if (!refused && desc.kind === 'oauth') return checkWriteOf(ctx, desc, cap, login, input, { refused: held });
+      await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now(), held.version);
       return refusedBody('needs_reconnect');
     }
     if (status === 400) return { status: 400, body: { error: 'args', message } };
@@ -205,17 +207,19 @@ async function checkWriteOf(ctx, desc, cap, login, input, { force = false } = {}
 // or 503 (connector not enabled yet, e.g. a GDRIVE_ENABLED gate) or 504 (upstream timed out). Those pass through; any other status is a 502 upstream.
 // A refused token is refreshed once (oauth), then the connection needs a reconnect.
 // A capability with needsToken: false makes no call upstream (e.g. google-drive open_drive), so it runs with no token and needs no connection.
-async function runAdapter(ctx, desc, cap, login, input, { force = false } = {}) {
+// refused: the token of the attempt upstream rejected (oauth retries once, with a token read behind that one).
+async function runAdapter(ctx, desc, cap, login, input, { refused = null } = {}) {
   const adapter = adapterOf(desc.name);
   const needsToken = usesUserToken(desc) && cap.needsToken !== false;
-  let token = null;
+  let held = null;
   try {
-    token = needsToken ? await userToken(ctx, desc, login, { force }) : null;
+    held = needsToken ? await userToken(ctx, desc, login, refused ? { rejected: refused } : {}) : null;
   } catch (err) {
     // The token endpoint did not answer in time (a 504 from oauth): the call is a timeout, and the grant is left as it was.
     if (err && err.status === 504) return { status: 504, body: { error: 'upstream', message: 'upstream timeout' } };
     throw err;
   }
+  const token = held ? held.access : null;
   try {
     const data = await adapter.call({
       action: cap.id,
@@ -232,9 +236,9 @@ async function runAdapter(ctx, desc, cap, login, input, { force = false } = {}) 
     return { status: 200, body: { result: wrap(desc.name, data === undefined ? null : data) } };
   } catch (err) {
     const status = err && typeof err.status === 'number' ? err.status : 0;
-    if (status === 401 && token !== null) {
-      if (!force && desc.kind === 'oauth') return runAdapter(ctx, desc, cap, login, input, { force: true });
-      await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now());
+    if (status === 401 && held !== null) {
+      if (!refused && desc.kind === 'oauth') return runAdapter(ctx, desc, cap, login, input, { refused: held });
+      await markNeedsReconnect(ctx.db, login, desc.name, 'upstream rejected the token', ctx.deps.now(), held.version);
       throw new ConnectionError('needs_reconnect');
     }
     if (status === 400) return { status: 400, body: { error: 'args', message: String(err.message || '').slice(0, 200) } };
