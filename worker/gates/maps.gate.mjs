@@ -6,7 +6,9 @@
 //  G1 stub tests    the maps unit tests ran (more than zero) and pass
 //  G2 contract      the REAL maps.flisk.si MCP and /api/dayout answers still have the shape the adapter parses
 //  G3 adapter live  find_place and directions give right answers (Ljubljana to Bled is about 55 km), bad input is 400
-//  G3b day_out data day_out near a capital returns at least one place (it is a "what to do" answer, empty is useless)
+//  G3b day_out works day_out in a region maps.flisk.si has built (Amsterdam) returns places, all within the asked km
+//  G3c coverage     day_out near Ljubljana returns places. FAIL until the nightly Places job in flisk-sh/maps builds Slovenia:
+//                   a user asking there gets nothing today, so the gap stays visible instead of being hidden behind G3b
 //  G4 gateway       the real gateway code in front of the live upstream: token, tampered token, unknown action, oversize
 //  G5 canary        a broken adapter (distance in metres reported as km) fails G3
 //  G6 production    connectors.flisk.si refuses a maps call without a token with 401
@@ -113,10 +115,22 @@ await level('G3', 'adapter against the live upstream', () => live(async () => {
   return { note: 'pharmacy in Ljubljana, Ljubljana to Bled distance and steps, 5 bad inputs answered 400' };
 }));
 
-// ---- G3b
-await level('G3b', 'day_out returns something to do', () => live(async () => {
+// ---- G3b: the capability itself, in a region whose places are built (Amsterdam; see maps.flisk.si/places/w/index.json).
+await level('G3b', 'day_out returns places in a built region', () => live(async () => {
+  const r = await mapsCall({ action: 'day_out', args: { near: 'Amsterdam', km: 25 }, env: {}, fetch: realFetch });
+  ok(r.built, 'maps.flisk.si says Amsterdam is not built: pick another built region from https://maps.flisk.si/places/w/index.json');
+  ok(r.places.length > 0, `day_out near Amsterdam within 25 km returned 0 places although the region is built (count ${r.count})`);
+  ok(r.places.every((p) => typeof p.km === 'number'), 'a place has no distance, so the 25 km limit cannot be checked');
+  const far = r.places.filter((p) => p.km > 25);
+  ok(far.length === 0, `${far.length} places are further than the asked 25 km (first: ${far[0] && far[0].name} at ${far[0] && far[0].km} km)`);
+  ok(r.places.every((p) => typeof p.name === 'string' && p.name.length > 0), 'a place has no name');
+  return { note: `${r.places.length} places (count ${r.count}), all within 25 km` };
+}));
+
+// ---- G3c: coverage where the gates and the first users are. Kept separate from G3b so a data gap is not read as a code bug.
+await level('G3c', 'day_out covers Ljubljana', () => live(async () => {
   const r = await mapsCall({ action: 'day_out', args: { near: 'Ljubljana', km: 50 }, env: {}, fetch: realFetch });
-  ok(r.places.length > 0, `day_out near Ljubljana within 50 km returned ${r.places.length} places (count ${r.count}): maps.flisk.si has no places for it yet, so the capability answers nothing useful`);
+  ok(r.places.length > 0, `day_out near Ljubljana within 50 km returned 0 places (${r.built ? 'region built' : 'Slovenia is not built yet: the nightly Places job in flisk-sh/maps adds 2 regions a night'})`);
   return { note: `${r.places.length} places` };
 }));
 

@@ -55,7 +55,7 @@ Stub tests (level 1) prove the code does what its author expected. They do not p
 | google-maps | 5 | 0 | 5 |  |
 | host | 5 | 0 | 3 |  |
 | linear | 5 | 0 | 3 |  |
-| maps | 7 | 1 | 2 | day_out returns something to do — day_out near Ljubljana within 50 km returned 0 places (count 0): maps.flisk.si has no places for it yet, so the capability answers nothing useful |
+| maps | 8 | 1 | 2 | day_out covers Ljubljana (G3c, a data gap, not a code bug) — 0 places: the nightly Places job in flisk-sh/maps has not built Slovenia yet. day_out itself passes in a built region (G3b, Amsterdam) |
 | notion | 5 | 0 | 3 |  |
 | ocr | 7 | 0 | 3 |  |
 | ranker | 7 | 0 | 3 |  |
