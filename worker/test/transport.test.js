@@ -341,8 +341,10 @@ describe('ranker, a period outside the catalog list is a 400 args error, not an 
 
 describe('the 501 when neither an adapter nor an mcpTool exists', () => {
   test('a platform connector without an adapter still answers 501', async () => {
-    const h = harness({ catalog: createCatalog(CATALOG), fetch: async () => json({}) });
-    const res = await h.post('/api/call', { connector: 'host', action: 'hosts_list', args: {} }, { auth: await appAuth(['read']) });
+    // A made-up connector: every real platform connector has an adapter now (google-maps and host got theirs).
+    const catalog = createCatalog({ 'no-adapter-platform': { service: 'no-adapter-platform', kind: 'platform', auth: 'host-key', capabilities: [{ id: 'items_list', access: 'read', http: 'GET /v1/items', input: {} }] } });
+    const h = harness({ catalog, fetch: async () => json({}) });
+    const res = await h.post('/api/call', { connector: 'no-adapter-platform', action: 'items_list', args: {} }, { auth: await appAuth(['read']) });
     expect(res.status).toBe(501);
   });
 });

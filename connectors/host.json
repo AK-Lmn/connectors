@@ -1,13 +1,61 @@
 {
   "service": "host",
-  "kind": "platform",
+  "kind": "user-key",
   "origin": "https://host.flisk.si",
   "auth": "host-key",
+  "note": "host.flisk.si authenticates each user with their own host key (Authorization: Bearer host_...), made at host.flisk.si/console. It is a user-key connector (ADR 0002): the vault holds the user's key. The adapter is worker/src/adapters/host.js; HOST_URL is an https override for staging. Not yet: a connect screen where the user pastes the host key, so nobody can connect host today.",
+  "platformEnv": [
+    "HOST_URL"
+  ],
   "capabilities": [
-    { "id": "providers_list", "title": "List providers", "does": "Lists hosting providers and which ones the user has connected.", "access": "read", "http": "GET /v1/providers", "input": {} },
-    { "id": "hosts_list", "title": "List hosts", "does": "Lists the user's fleet pod hosts.", "access": "read", "http": "GET /v1/hosts", "input": {} },
-    { "id": "host_start", "title": "Start a host", "does": "Starts a fleet pod host on one of the user's providers. The provider may bill for it.", "access": "spend", "http": "POST /v1/hosts", "input": { "provider": "provider id" }, "summary": "Start a host at {provider}" },
-    { "id": "host_get", "title": "Read a host", "does": "Reads one host, including its credential.", "access": "read", "returnsSecret": true, "http": "GET /v1/hosts/{id}", "input": { "id": "host id" } },
-    { "id": "host_stop", "title": "Stop a host", "does": "Stops a host at its provider.", "access": "write", "http": "DELETE /v1/hosts/{id}", "input": { "id": "host id" }, "summary": "Stop host {id}" }
+    {
+      "id": "providers_list",
+      "title": "List providers",
+      "does": "Lists hosting providers and which ones the user has connected.",
+      "access": "read",
+      "http": "GET /v1/providers",
+      "input": {}
+    },
+    {
+      "id": "hosts_list",
+      "title": "List hosts",
+      "does": "Lists the user's fleet pod hosts.",
+      "access": "read",
+      "http": "GET /v1/hosts",
+      "input": {}
+    },
+    {
+      "id": "host_start",
+      "title": "Start a host",
+      "does": "Starts a fleet pod host on one of the user's providers. The provider may bill for it.",
+      "access": "spend",
+      "http": "POST /v1/hosts",
+      "input": {
+        "provider": "provider id"
+      },
+      "summary": "Start a host at {provider}"
+    },
+    {
+      "id": "host_get",
+      "title": "Read a host",
+      "does": "Reads one host, including its credential.",
+      "access": "read",
+      "returnsSecret": true,
+      "http": "GET /v1/hosts/{id}",
+      "input": {
+        "id": "host id"
+      }
+    },
+    {
+      "id": "host_stop",
+      "title": "Stop a host",
+      "does": "Stops a host at its provider.",
+      "access": "write",
+      "http": "DELETE /v1/hosts/{id}",
+      "input": {
+        "id": "host id"
+      },
+      "summary": "Stop host {id}"
+    }
   ]
 }

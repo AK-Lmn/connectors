@@ -3,8 +3,32 @@
   "kind": "platform",
   "origin": "https://places.googleapis.com",
   "auth": "google-api-key",
+  "note": "Google Places API (New). The adapter is worker/src/adapters/google-maps.js. GOOGLE_MAPS_KEY is the platform's key: it is sent only to places.googleapis.com and never returned; without it the connector is unavailable (503). Both actions are spend and wait for a person's approval; the fieldMask is limited to an allowlist (Essentials and Pro fields) and the approval line names the fields Google will bill for.",
+  "platformEnv": [
+    "GOOGLE_MAPS_KEY"
+  ],
   "capabilities": [
-    { "id": "places_search", "title": "Search places", "does": "Finds places from a text query. Google may bill the API key's owner.", "access": "spend", "http": "POST /v1/places:searchText", "input": { "textQuery": "what to look for", "fieldMask": "X-Goog-FieldMask header: fields to return" } },
-    { "id": "place_get", "title": "Read a place", "does": "Reads details of one place. Google may bill the API key's owner.", "access": "spend", "http": "GET /v1/places/{id}", "input": { "id": "place id", "fieldMask": "X-Goog-FieldMask header: fields to return" } }
+    {
+      "id": "places_search",
+      "title": "Search places",
+      "does": "Finds places from a text query. Google may bill the API key's owner.",
+      "access": "spend",
+      "http": "POST /v1/places:searchText",
+      "input": {
+        "textQuery": "what to look for",
+        "fieldMask": "X-Goog-FieldMask header: fields to return"
+      }
+    },
+    {
+      "id": "place_get",
+      "title": "Read a place",
+      "does": "Reads details of one place. Google may bill the API key's owner.",
+      "access": "spend",
+      "http": "GET /v1/places/{id}",
+      "input": {
+        "id": "place id",
+        "fieldMask": "X-Goog-FieldMask header: fields to return"
+      }
+    }
   ]
 }

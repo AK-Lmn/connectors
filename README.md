@@ -8,7 +8,7 @@ calls a service or enforces approval.
 | Connector | Kind | Auth | Actions | Status |
 | --- | --- | --- | --- | --- |
 | [fleet-computers](connectors/fleet-computers.json) | platform | fleet API key | 6 | adapter built (PR #27 merged as `fleet-computers`, ADR 0110); approval line and `pending.summary` merged (PR #34) |
-| [host](connectors/host.json) | platform | host API key | 5 | catalog only (not in the ADR 0100 order) |
+| [host](connectors/host.json) | user-key | the user's own host key (host.flisk.si/console) | 5 | adapter built; nobody can connect yet (no paste-key connect screen) |
 | [github](connectors/github.json) | oauth | github-oauth on connectors.flisk.si (ADR 0102); login.flisk.si, `connect=github-read` today | 4 (read only; `git_credential` returns a secret and is not callable) | live through login today; the connectors OAuth app is not registered yet |
 | github-app | platform | GitHub App id and key (platform env) | no public actions (the review-bot reads and writes are internal, refused to callers) | adapter built (PR #18 merged); webhook receiver behind `GITHUB_APP_ENABLED` (PR #36); GitHub App not registered |
 | [thor](connectors/thor.json) | oauth | login.flisk.si, `connect=thor` (Thor OAuth, PKCE) | 4 (Admin reads via Thor MCP; no write) | live through login |
@@ -19,7 +19,7 @@ calls a service or enforces approval.
 | notion | oauth | Notion OAuth | | adapter built (PR #26 merged), provider app not registered |
 | slack | oauth | Slack OAuth | | adapter built (PR #25 merged), provider app not registered |
 | web-search | none | none | | live (PR #21 merged) |
-| [google-maps](connectors/google-maps.json) | platform | Google API key, billed | 2 | catalog only (not in the ADR 0100 order) |
+| [google-maps](connectors/google-maps.json) | platform | Google API key, billed | 2 | adapter built; off until the platform `GOOGLE_MAPS_KEY` is set (503) |
 | [maps](connectors/maps.json) | none | none (maps.flisk.si, free) | 3 | live |
 | [weather](connectors/weather.json) | none | none (Open-Meteo, free) | 2 | live |
 | [ranker](connectors/ranker.json) | none | none (ranker.flisk.si, public) | 3 (read only: trending, list, search) | live (ADR 0113 is Proposed) |
@@ -52,8 +52,8 @@ Stub tests (level 1) prove the code does what its author expected. They do not p
 | github | 4 | 0 | 4 |  |
 | github-app | 5 | 0 | 4 |  |
 | google-drive | 5 | 0 | 6 |  |
-| google-maps | 4 | 1 | 5 | writes and spends wait for a person — places_search with a spend token answered 501, wanted 202 pending (or 409/503 when not connected or not enabled) |
-| host | 3 | 2 | 3 | stub tests — zero tests ran in test/adapters/host.test.js; writes and spends wait for a person — host_start with a spend token answered 501, wanted 202 pending (or 409/503 when not connected or not enabled) |
+| google-maps | 5 | 0 | 5 |  |
+| host | 5 | 0 | 3 |  |
 | linear | 5 | 0 | 3 |  |
 | maps | 7 | 1 | 2 | day_out returns something to do — day_out near Ljubljana within 50 km returned 0 places (count 0): maps.flisk.si has no places for it yet, so the capability answers nothing useful |
 | notion | 5 | 0 | 3 |  |

@@ -1,14 +1,14 @@
 // Release gates for ONE connector: google-maps (Google Places API, a platform connector). Run from worker/: bun gates/google-maps.gate.mjs
 // Same shape as gates/weather.gate.mjs and gates/maps.gate.mjs: PASS, FAIL or NOT RUN per level, NOT RUN is never green, exit 1 on any FAIL.
 // Both capabilities are spend (Google bills the API key's owner), so no live call is made here: nothing is spent by this gate.
-// There is no worker/src/adapters/google-maps.js, so the gateway answers every action 501 not_wired. The levels below check that.
+// worker/src/adapters/google-maps.js calls Places API (New) with the platform GOOGLE_MAPS_KEY; without the key the gateway answers 503.
 //
 //  G0 catalog       google-maps.json lists places_search and place_get, both spend
-//  G1 stub tests    the google-maps unit tests (test/connections.test.js) ran (more than zero) and pass
-//  G2 upstream      NOT RUN: needs the platform GOOGLE_MAPS key (not available) and an adapter (none yet)
-//  G3 adapter live  NOT RUN: needs the platform GOOGLE_MAPS key (not available) and an adapter (none yet)
+//  G1 stub tests    the google-maps adapter tests (test/adapters/google-maps.test.js) ran (more than zero) and pass
+//  G2 upstream      NOT RUN: needs the platform GOOGLE_MAPS_KEY (not available here), and a live call spends money
+//  G3 adapter live  NOT RUN: same reason
 //  G4a gateway      no token, garbage token, tampered token and an unknown action are refused before any upstream call
-//  G4b approval     a read token gets 403 on each spend action; a spend token must get a 202 pending row, zero upstream calls
+//  G4b approval     a read token gets 403 on each spend action; a spend token gets 202 pending (503 without the key), zero upstream calls
 //  G5 canary        NOT RUN: only when G3 runs live
 //  G6 production    connectors.flisk.si refuses a call without a token with 401
 //  G7 prod authed  NOT RUN without GATE_APP_TOKEN; with one, a read-scope token must be refused a spend action (403 scope)
@@ -22,15 +22,15 @@ const IDS = ['places_search', 'place_get'];
 const searchBody = { connector: NAME, action: 'places_search', args: { textQuery: 'pharmacy Ljubljana', fieldMask: 'places.displayName' } };
 const getBody = { connector: NAME, action: 'place_get', args: { id: 'ChIJN1t_tDeuEmsRUsoyG83frY4', fieldMask: 'displayName' } };
 
-const KEY_NOT_RUN = 'needs the platform GOOGLE_MAPS key (not available here) and a worker/src/adapters/google-maps.js adapter (none exists: the gateway answers 501 not_wired)';
+const KEY_NOT_RUN = 'needs the platform GOOGLE_MAPS_KEY (not available here); every live call is billed, so it needs a person to approve the spend';
 
 // G0
 await catalogLevel(NAME, IDS);
 
 // G1
-await stubTestsLevel(['test/connections.test.js']);
+await stubTestsLevel(['test/adapters/google-maps.test.js']);
 
-// G2 / G3: live upstream levels. Not possible without the key and an adapter, so each is NOT RUN with the exact reason.
+// G2 / G3: live upstream levels. Not possible without the key, so each is NOT RUN with the exact reason.
 await level('G2', 'upstream contract', async () => ({ notRun: `G2 ${KEY_NOT_RUN}` }));
 await level('G3', 'adapter against the live upstream', async () => ({ notRun: `G3 ${KEY_NOT_RUN}` }));
 
@@ -44,7 +44,7 @@ await approvalLevel(NAME, {
 });
 
 // G5: canary only when G3 runs live; it does not here.
-await level('G5', 'canary: a broken adapter fails the gates', async () => ({ notRun: 'only when G3 runs live: G3 is NOT RUN (no GOOGLE_MAPS key, no adapter)' }));
+await level('G5', 'canary: a broken adapter fails the gates', async () => ({ notRun: 'only when G3 runs live: G3 is NOT RUN (no GOOGLE_MAPS_KEY)' }));
 
 // G6: one polite request, no token, no spend.
 await productionLevel(searchBody);
