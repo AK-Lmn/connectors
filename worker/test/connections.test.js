@@ -16,18 +16,18 @@ describe('statusOf', () => {
   });
 });
 
-describe('GET /api/connections list for google-maps', () => {
-  test('google-maps (platform, no adapter) is not_wired and keeps its action count', async () => {
+describe('GET /api/connections list for a connector with no adapter', () => {
+  test('a platform connector with no adapter is not_wired and keeps its action count', async () => {
     const catalog = createCatalog({
-      'google-maps': {
-        service: 'google-maps',
+      'no-adapter-platform': {
+        service: 'no-adapter-platform',
         kind: 'platform',
         auth: 'google-api-key',
         capabilities: [{ id: 'places_search' }, { id: 'place_get' }],
       },
     });
     const rows = await listConnections(createFakeD1(), 'alice', catalog);
-    const gm = rows.find((r) => r.name === 'google-maps');
+    const gm = rows.find((r) => r.name === 'no-adapter-platform');
     expect(gm.status).toBe('not_wired');
     expect(gm.kind).toBe('platform');
     expect(gm.actions).toBe(2);
