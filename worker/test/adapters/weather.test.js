@@ -186,13 +186,26 @@ describe('forecast', () => {
     const s = stub({ [FC]: () => forecastBody });
     const out = await call({ action: 'forecast', args: { latitude: 50.4501, longitude: 30.5234 }, env, fetch: s.fetch });
     expect(out.units).toBe('c');
-    expect(out.now).toEqual({ temp: 12.4, feelsLike: 10.1, sky: 'light rain', windKmh: 18.6 });
+    expect(out.now).toEqual({ temp: 12.4, feelsLike: 10.1, sky: 'light rain', windKmh: 18.6, humidity: null });
+    expect(out.hours).toEqual([]);
     expect(out.days.length).toBe(7);
     expect(out.days[0]).toEqual({ date: '2026-12-01', min: 6, max: 14, rainPct: 80, sky: 'rain' });
     expect(out.days[3].sky).toBe('light snow');
     expect(out.days[6].sky).toBe('thunderstorm');
     expect(s.urls[0].url).toContain('latitude=50.45');
     expect(s.urls[0].url).toContain('temperature_unit=celsius');
+  });
+
+  test('humidity and the next 24 hours every 3rd hour, from the current hour on', async () => {
+    const time = Array.from({ length: 48 }, (_, i) => `2026-12-01T${String(i % 24).padStart(2, '0')}:00`).map((t, i) => (i >= 24 ? t.replace('12-01', '12-02') : t));
+    const body = { ...forecastBody, current: { ...forecastBody.current, time: '2026-12-01T10:15', relative_humidity_2m: 91 }, hourly: { time, temperature_2m: time.map((_, i) => i) } };
+    const s = stub({ [FC]: () => body });
+    const out = await call({ action: 'forecast', args: { latitude: 5, longitude: 6 }, env, fetch: s.fetch });
+    expect(out.now.humidity).toBe(91);
+    expect(out.hours.map((h) => h.time)).toEqual(['10:00', '13:00', '16:00', '19:00', '22:00', '01:00', '04:00', '07:00']);
+    expect(out.hours[0].temp).toBe(10);
+    expect(s.urls[0].url).toContain('hourly=temperature_2m');
+    expect(s.urls[0].url).toContain('relative_humidity_2m');
   });
 
   test('units f asks Open-Meteo for Fahrenheit and keeps wind in km/h', async () => {

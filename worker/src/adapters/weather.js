@@ -154,7 +154,8 @@ export async function forecast(args, { fetch: fetchImpl, env }) {
   const params = new URLSearchParams({
     latitude: lat.toFixed(2),
     longitude: lon.toFixed(2),
-    current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m',
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m',
+    hourly: 'temperature_2m',
     daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code',
     timezone: 'auto',
     forecast_days: String(n),
@@ -173,7 +174,9 @@ export async function forecast(args, { fetch: fetchImpl, env }) {
       feelsLike: num(c.apparent_temperature),
       sky: sky(c.weather_code),
       windKmh: num(c.wind_speed_10m),
+      humidity: num(c.relative_humidity_2m),
     },
+    hours: nextHours(j.hourly, c.time),
     days: d.time.slice(0, n).map((date, i) => ({
       date,
       min: num(d.temperature_2m_min[i]),
@@ -182,6 +185,18 @@ export async function forecast(args, { fetch: fetchImpl, env }) {
       sky: sky(d.weather_code[i]),
     })),
   };
+}
+
+// The next 24 hours from now, every 3rd hour ({ time: 'HH:MM', temp }), for the line under the big number in chat's card.
+// Empty when the service sent no hourly line.
+function nextHours(h, nowTime) {
+  if (!h || !Array.isArray(h.time) || !Array.isArray(h.temperature_2m) || typeof nowTime !== 'string') return [];
+  const from = Math.max(0, h.time.findIndex((t) => typeof t === 'string' && t >= nowTime.slice(0, 13)));
+  const out = [];
+  for (let i = from; i < from + 24 && i < h.time.length; i += 3) {
+    if (typeof h.time[i] === 'string') out.push({ time: h.time[i].slice(11, 16), temp: num(h.temperature_2m[i]) });
+  }
+  return out;
 }
 
 // The gateway calls this. action is the catalog id; anything else is refused.
