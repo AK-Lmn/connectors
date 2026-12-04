@@ -7,7 +7,7 @@ calls a service or enforces approval.
 
 | Connector | Kind | Auth | Actions | Status |
 | --- | --- | --- | --- | --- |
-| [fleet-computers](connectors/fleet-computers.json) | platform | fleet API key | 6 | adapter built (PR #27 merged as `fleet-computers`, ADR 0110); approval line and `pending.summary` merged (PR #34) |
+| [fleet-computers](connectors/fleet-computers.json) | platform | fleet API key | 9 | adapter built (PR #27 merged as `fleet-computers`, ADR 0110); approval line and `pending.summary` merged (PR #34) |
 | [host](connectors/host.json) | user-key | the user's own host key (host.flisk.si/console) | 5 | adapter built; nobody can connect yet (no paste-key connect screen) |
 | [github](connectors/github.json) | oauth | github-oauth on connectors.flisk.si (ADR 0102); login.flisk.si, `connect=github-read` today | 4 (read only; `git_credential` returns a secret and is not callable) | live through login today; the connectors OAuth app is not registered yet |
 | github-app | platform | GitHub App id and key (platform env) | no public actions (the review-bot reads and writes are internal, refused to callers) | adapter built (PR #18 merged); webhook receiver behind `GITHUB_APP_ENABLED` (PR #36); GitHub App not registered |
@@ -133,7 +133,7 @@ Anything can be a connector. For one with `kind: "oauth"`, the description holds
 
 `access` and `returnsSecret` are labels. Whatever uses a connector has to act on them.
 
-The only cross-repo check is the studio one. `check-chat-copy.mjs` fails when chat's `capabilities/studio.json` disagrees with `connectors/studio.json` on ids, origin or links. It reads chat's copy from a sibling checkout (or `CHAT_STUDIO_JSON`). There is no fleet comparison: fleet's copy in chat was removed by ADR 0110, so `COPIES` is empty. CI runs the script on pushes, pull requests and daily, but its checkout has no chat copy, so the studio comparison does not run in CI today and the script reports nothing to compare. The script does not copy changes.
+The cross-repo checks in `check-chat-copy.mjs` compare `connectors/studio.json` against chat's `capabilities/studio.json` (ids, origin, links) and `connectors/fleet-computers.json` against chat's `capabilities/fleet.json` (normalising `service: "fleet"` to `"fleet-computers"`, and checking that every chat action id exists in the gateway with the same `http` route). It reads chat's copies from a sibling checkout (or `CHAT_STUDIO_JSON` / `CHAT_FLEET_JSON` / `CHAT_CAPABILITIES_DIR`). CI runs the script on pushes, pull requests and daily, but its checkout has no chat copy, so the comparison does not run in CI today and the script reports nothing to compare. The script does not copy changes.
 
 ## Check
 

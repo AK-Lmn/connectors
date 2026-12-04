@@ -215,11 +215,29 @@ test('public is allowed only on a read of a kind platform connector', () => {
   assert.ok(problems('x.json', pub({ public: 'yes' })).some((p) => /public is only true/.test(p)));
 });
 
-// The README's Check section must match what check-chat-copy.mjs runs: fleet's copy was removed (ADR 0110), so no fleet comparison exists.
+// The README's Check section must match what check-chat-copy.mjs runs: both studio and fleet comparisons.
 import { readFileSync as readReadme } from 'node:fs';
-test('README does not claim a fleet copy check that check-chat-copy.mjs no longer runs', () => {
+import { fleetCopyProblems } from './fleet-copy.mjs';
+test('README describes both studio and fleet copy checks', () => {
   const readme = readReadme(new URL('README.md', import.meta.url), 'utf8');
-  assert.doesNotMatch(readme, /fleet\.json is also in/);
-  assert.doesNotMatch(readme, /capabilities\/fleet\.json/);
+  assert.match(readme, /capabilities\/fleet\.json/);
   assert.match(readme, /studio/);
+});
+
+test('fleetCopyProblems: matching routes and chat subset pass', () => {
+  const gw = { service: 'fleet-computers', capabilities: [{ id: 'pod_create', http: 'POST /v1/pods' }, { id: 'pod_run', http: 'POST /v1/pods/:id/exec' }, { id: 'pod_share', http: 'POST /v1/pods/:id/public' }] };
+  const chat = { service: 'fleet', capabilities: [{ id: 'pod_create', http: 'POST /v1/pods' }, { id: 'pod_run', http: 'POST /v1/pods/:id/exec' }] };
+  assert.deepEqual(fleetCopyProblems(chat, gw), []);
+});
+
+test('fleetCopyProblems: changed route fails', () => {
+  const gw = { service: 'fleet-computers', capabilities: [{ id: 'pod_run', http: 'POST /v2/pods/:id/exec' }] };
+  const chat = { service: 'fleet', capabilities: [{ id: 'pod_run', http: 'POST /v1/pods/:id/exec' }] };
+  assert.ok(fleetCopyProblems(chat, gw).some((p) => /pod_run.*differs/.test(p)));
+});
+
+test('fleetCopyProblems: unknown chat id fails', () => {
+  const gw = { service: 'fleet-computers', capabilities: [{ id: 'pod_create', http: 'POST /v1/pods' }] };
+  const chat = { service: 'fleet', capabilities: [{ id: 'pod_legacy', http: 'POST /v1/legacy' }] };
+  assert.ok(fleetCopyProblems(chat, gw).some((p) => /pod_legacy.*not in gateway/.test(p)));
 });
